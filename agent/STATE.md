@@ -1,6 +1,6 @@
 # 项目状态
 
-最后核对日期为 2026-11-29。**第 17 章停在 17.4 的用户审阅阶段。** 最近一次修改涉及知识点 5 的 `packaged_task`、`join()` 和 `promise`。接手时先打开当前笔记，再看本轮授权和验证记录。[当前计划](PLAN.md) · [17.4 知识点 5](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md#id5)
+最后核对日期为 2026-11-29。**第 17 章进入第 5 步，17.5 原子类型与原子操作的草稿在聊天交付审阅。** 17.4 已由用户指示推进。同日用户批准把整章计划改为十一步，第 5–9 步按 Williams 书序排列。接手时先看本轮授权和验证记录。[当前计划](PLAN.md#eleven-steps)
 
 ## 内容地图
 
@@ -11,21 +11,21 @@
 | [17.1 并发基础与线程管理](../Chapter17_concurrency_parallelism/note_17_1_thread_management.md) | 8 点，文件自述为候选稿，仍保留早期用料说明 | 用户曾表示读完并进入下一篇。历史用料与现行限制的差异见[问题账本](AUDIT.md#a4)。 |
 | [17.2 共享数据与互斥同步](../Chapter17_concurrency_parallelism/note_17_2_sharing_data_between_threads.md) | 9 点，涵盖数据竞争、锁与接口设计 | 用户认可本次笔记并转入下一篇。 |
 | [17.3 条件变量与线程协作](../Chapter17_concurrency_parallelism/note_17_3_condition_variables.md) | 9 点，已写入等待、通知、队列和关闭流程 | 用户审阅过队列例子，随后授权进入 17.4。 |
-| [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户最近在讨论知识点 5。整篇读完及进入 17.5 等用户反馈。 |
+| [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户指示开始 17.5。知识点 1 的 `optional` 来源问题推迟到第 10 步。 |
 
 上表的点数来自文稿。用户允许继续阅读下一篇与技术验收分别记录。各点的出处、证据强度和待确认事项见[第 17 章来源对照](sources/chapter17.md)。
 
 ## 已确认的协作约定
 
 - 第 17 章围绕 C++11/14/17 面试主干，每轮按用户阅读速度推进一篇或一处修改。用户要讨论、解释或看草稿时在聊天交付，获准写入后再改对应范围。示例可由 Agent 核查，用户无需做编程练习。
-- 新知识限于用户提供的两份 PDF 及三篇原始旧笔记。PDF 文件名、版本辨别和页码口径在[来源对照](sources/chapter17.md)维护。三篇原始材料分别是[线程基础](../Chapter17_concurrency_parallelism/note_17_1_thread_basics.md)、[同步原语](../Chapter17_concurrency_parallelism/note_17_2_synchronization_primitives.md)和[原子操作与内存模型](../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md)。
+- 新知识限于用户提供的两份 PDF 及三篇原始旧笔记。PDF 文件名、版本辨别、页码口径和存放位置说明在[来源对照](sources/chapter17.md)维护。两份 PDF 均为 C++11/14 版本，C++17 专有内容缺少出处时不写，登记为遗留问题。三篇原始材料分别是[线程基础](../Chapter17_concurrency_parallelism/note_17_1_thread_basics.md)、[同步原语](../Chapter17_concurrency_parallelism/note_17_2_synchronization_primitives.md)和[原子操作与内存模型](../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md)。
 - **每个知识点的来源写两份**，一份在聊天里供用户逐点检查，一份在 `agent/` 里供交接。按实际采纳、原文已读、仅目录定位及教学改编作区分。历史材料不足就标待确认。正式笔记正文专注讲解。
 - 修改旧知识点的标题、编号、位置、正文、代码、表格或图片前，按篇列出原文、拟改和理由并申请批准。用户自己修改过的段落以当前工作树为准。发现问题先登记；记录问题不会授予修改权限。
 - 每篇交付时在聊天报告本次改动、逐点材料、逐项验收和待申请修改。验收分为通过、待确认、未完成，分别核查主题覆盖、技术准确性、原文保护、格式链接和来源追溯。
 
 ## 整体路线及恢复条件
 
-第 17 章按八篇笔记和一次全章导航验收推进。完整步骤、各篇专项验收和当前执行位置集中在[第 17 章九步计划](PLAN.md#nine-steps)。旧稿和重组稿并存，各层级 README 留到第九步统一更新。暂缓的旧文修改见[问题账本](AUDIT.md)。
+第 17 章按九篇笔记、一次遗留问题集中处理和一次全章导航验收推进。新篇顺序跟随 Williams 原书：17.5 原子（第 5.2 节）、17.6 内存序（第 5.3 节）、17.7 加锁与无锁数据结构（第 6、7 章）、17.8 设计与性能（第 8 章）、17.9 线程池与中断（第 9 章）。深度按面试要求，只摘关键片段。完整步骤、各篇专项验收和当前执行位置集中在[第 17 章十一步计划](PLAN.md#eleven-steps)。旧稿和重组稿并存，各层级 README 留到第 11 步统一更新。遗留问题（含暂缓的旧文修改）统一在第 10 步处理，见[问题账本](AUDIT.md)。
 
 <a id="handoff-setup"></a>
 ## 已完成的协作资料搭建

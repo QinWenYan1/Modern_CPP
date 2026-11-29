@@ -5,7 +5,7 @@
 ## 材料与读法
 
 - **Williams** 指用户提供的 `Anthony Williams - C++并发编程实战(中文版) (0) - libgen.lc.pdf`。PDF 第 3 页列有英文书名 *C++ Concurrency in Action* 和副标题 *Practical Multithreading*，正文按这份中文 C++11 版本的节号定位。第二版网页目录不作为该 PDF 的正文证据。
-- **Meyers** 指用户提供的英文 `Scott_Meyers_Effective_Modern_C++.pdf`。按 Item（条款）号定位。本文所有页码均为 **PDF 阅读器从 1 开始的物理页码**，例如该 PDF 第 260 页对应印刷页 242。两本书在原工作区的仓库同级 `ebook/`，换机器时按文件名定位。
+- **Meyers** 指用户提供的英文 `Scott_Meyers_Effective_Modern_C++.pdf`。按 Item（条款）号定位。本文所有页码均为 **PDF 阅读器从 1 开始的物理页码**，例如该 PDF 第 260 页对应印刷页 242。两本书在原工作区的仓库同级 `ebook/`，该目录在 Agent 工作区之外，沙箱无法直接读取；2026-11-29 用户改为在会话中上传两份 PDF，PDF 不放入仓库。换会话或换机器时按文件名定位，或请用户重新上传。版本辨别：Williams 共 527 页，Meyers 共 334 页。
 - **旧笔记** 限于下列三份。第 17.1 旧稿 ①–④ 为并发背景、启动线程、线程标识与等待、首个多线程程序。第 17.2 旧稿 ①–④ 为互斥量与锁，⑤–⑦ 为 future 与 packaged_task，⑧–⑩ 为条件变量、生产消费与通知选择。旧 17.3 供对照原子及内存模型。具体用到的点在表内链接到原锚点。[旧 17.1][old1] · [旧 17.2][old2] · [旧 17.3][old3]
 - **正文核对**表示本次从两份 PDF 的实际页面提取并读取了所列内容。直接沿用的旧例、原书清单片段、综合推导和自拟示例分开标注。没有历史讲义或聊天明示时，表中的可复核出处只说明这次核对到什么，初稿实际采用哪份资料仍待历史记录佐证。缺少正文支撑时在对应行标明。
 
@@ -70,6 +70,23 @@
 | [8. 最后一个 future 析构时，可能要等 async 启动的线程结束](../../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md#id8) | Meyers Item 38，276–280 页，尤其 278 页的三个条件。Williams D.4.5，474–475 页。 | 是否由 async 创建、是否实际异步、是否是最后一个关联者。任务已结束时无须再等。用 `write_report` 示意，非原书完整程序。 |
 | [9. 只需通知一次完成时，用 `promise<void>` 和 `future<void>`](../../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md#id9) | Meyers Item 39，284–288 页，比较一次性通知与条件变量，并用共享 future 通知多方。Williams §4.1.2 末、§4.2，79–80 页。 | 设置 `port = 8080` 的启动通知为自拟示例，依据书中的一次性事件。 |
 
+<a id="s17-5"></a>
+## 17.5 原子类型与原子操作（草稿，待写入）
+
+2026-11-29 草稿在聊天交付，正式文件尚未创建，锚点按草稿编号。全部依据为本次从 PDF 实际提取的正文。示例统一改为默认内存序，由 Agent 用 Apple Clang 16 以 C++11 编译运行。
+
+| 草稿知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与核对边界 |
+|---|---|---|
+| 1. 普通自增分三步，并发修改构成数据竞争 | Williams §5.1.2，111 页；§5.2 引言，112 页。Meyers Item 40，291 页的交错四步。 | 交错表按 Meyers 四步改为普通 `int`。`hits` 计数器为自拟示例，运行输出 200000。 |
+| 2. 原子不等于无锁，也不等于单条指令 | Williams 第 5 章引言，109 页的“1~2 个 CPU 指令”；§5.2.1，112–113 页的 `is_lock_free` 与 `atomic_flag` 保证无锁。 | 结构体 `A` 来自[旧 17.3 ④][o3_4]，`Big` 为自拟。本机输出 true/true/false，属平台结果。纠正旧 17.3 ③“单条指令”的说法，见 [A7](../AUDIT.md#a7)。旧 17.3 ② 的“锁代价”只作引入背景。 |
+| 3. atomic_flag 与自旋锁 | Williams §5.2.2，115–116 页，清单 5.1。 | 清单 5.1 去掉 acquire/release 参数，属改写；`lock_guard` 用法为自拟，运行输出 200000。 |
+| 4. atomic\<bool\> 的 load/store/exchange，原子对象不可拷贝 | Williams §5.2.3，117 页；§5.2.2，116 页的不可拷贝理由。Meyers Item 40，295–296 页 `load/store` 转移值。 | `b(true)`、`load/store/exchange` 片段来自 117 页并去掉内存序参数。`bool_spinlock` 为自拟，对应[旧 17 章 README](../../Chapter17_concurrency_parallelism/README.md) 原书习题 2。拷贝编译失败已实测。 |
+| 5. 比较/交换的成败与 expected 改写 | Williams §5.2.3，117 页。 | 中文版 117 页“当两值相等时，存储预期值”为误译，按同页上下文和函数签名写作存入期望写入的新值。认领状态示例为自拟，输出 `claimed`、`seen 1`。 |
+| 6. weak 伪失败与 strong 的选择 | Williams §5.2.3，118 页；§5.2.5，120 页的“缺失操作用 `compare_exchange_weak` 循环完成”。 | 书中循环片段原样保留。翻倍示例为自拟，十线程输出 1024。“循环用 weak、单次用 strong”沿用[旧 17.3 ⑨][o3_9]，旧稿“交换成功也返回 false”的表述不采用，见 [A7](../AUDIT.md#a7)。 |
+| 7. fetch_ 系列与复合表达式 | Williams §5.2.4–5.2.5，119–120 页。Meyers Item 40，290 页（`cout << ai` 只有读取原子）、296 页（两步操作整句不原子）。 | 指针例来自 120 页，去掉内存序片段；中文版“p减1，并返回原始值”注释与断言矛盾，按断言改为新值，运行断言通过。整数四种写法为自拟，输出 5、7、7、9。`n = n + 1` 的结论为依据 Meyers 两处的推导。[旧 17.3 ③][o3_3] 的 `fetch_add` 概念沿用。 |
+| 8. 自定义类型原子化条件与非成员函数 | Williams §5.2.6，120–121 页；§5.2.7，122–123 页的 `atomic_` 前缀函数与 `shared_ptr` 例。 | `Point` 交换为自拟，已运行。`shared_ptr` 例来自 123 页，补全 `my_data` 后运行输出 42。 |
+| 9. volatile 用于特殊内存 | Meyers Item 40，289–296 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存。 | 两段代码来自 Meyers。旧 17.3 ① 的 `volatile flag` 例作为反例回链，[旧 17.3 ①][o3_1]。对比表为整理。 |
+
 <a id="optional-gap"></a>
 ## 待补证的位置
 
@@ -94,3 +111,7 @@
 [o2_9]: ../../Chapter17_concurrency_parallelism/note_17_2_synchronization_primitives.md#id9
 [o2_10]: ../../Chapter17_concurrency_parallelism/note_17_2_synchronization_primitives.md#id10
 [old3]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md
+[o3_1]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id1
+[o3_3]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id3
+[o3_4]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id4
+[o3_9]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id9
