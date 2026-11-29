@@ -1,6 +1,6 @@
 # 第 17 章逐知识点来源对照
 
-核对日期为 2026-11-29。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 35 项对应当前工作区的 17.1–17.4。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
+核对日期为 2026-11-30。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 44 项对应当前工作区的 17.1–17.5。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
 
 ## 材料与读法
 
@@ -71,21 +71,21 @@
 | [9. 只需通知一次完成时，用 `promise<void>` 和 `future<void>`](../../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md#id9) | Meyers Item 39，284–288 页，比较一次性通知与条件变量，并用共享 future 通知多方。Williams §4.1.2 末、§4.2，79–80 页。 | 设置 `port = 8080` 的启动通知为自拟示例，依据书中的一次性事件。 |
 
 <a id="s17-5"></a>
-## 17.5 原子类型与原子操作（草稿，待写入）
+## 17.5 原子类型与原子操作
 
-2026-11-29 草稿在聊天交付，正式文件尚未创建，锚点按草稿编号。全部依据为本次从 PDF 实际提取的正文。示例统一改为默认内存序，由 Agent 用 Apple Clang 16 以 C++11 编译运行。
+2026-11-29 草稿在聊天交付，2026-11-30 正式文件已写入工作区并核对 9 个锚点（待用户阅读确认）。全部依据为从 PDF 实际提取的正文。示例统一改为默认内存序，由 Agent 用 Apple Clang 16 以 C++11 编译运行。
 
-| 草稿知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与核对边界 |
+| 当前知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与核对边界 |
 |---|---|---|
-| 1. 普通自增分三步，并发修改构成数据竞争 | Williams §5.1.2，111 页；§5.2 引言，112 页。Meyers Item 40，291 页的交错四步。 | 交错表按 Meyers 四步改为普通 `int`。`hits` 计数器为自拟示例，运行输出 200000。 |
-| 2. 原子不等于无锁，也不等于单条指令 | Williams 第 5 章引言，109 页的“1~2 个 CPU 指令”；§5.2.1，112–113 页的 `is_lock_free` 与 `atomic_flag` 保证无锁。 | 结构体 `A` 来自[旧 17.3 ④][o3_4]，`Big` 为自拟。本机输出 true/true/false，属平台结果。纠正旧 17.3 ③“单条指令”的说法，见 [A7](../AUDIT.md#a7)。旧 17.3 ② 的“锁代价”只作引入背景。 |
-| 3. atomic_flag 与自旋锁 | Williams §5.2.2，115–116 页，清单 5.1。 | 清单 5.1 去掉 acquire/release 参数，属改写；`lock_guard` 用法为自拟，运行输出 200000。 |
-| 4. atomic\<bool\> 的 load/store/exchange，原子对象不可拷贝 | Williams §5.2.3，117 页；§5.2.2，116 页的不可拷贝理由。Meyers Item 40，295–296 页 `load/store` 转移值。 | `b(true)`、`load/store/exchange` 片段来自 117 页并去掉内存序参数。`bool_spinlock` 为自拟，对应[旧 17 章 README](../../Chapter17_concurrency_parallelism/README.md) 原书习题 2。拷贝编译失败已实测。 |
-| 5. 比较/交换的成败与 expected 改写 | Williams §5.2.3，117 页。 | 中文版 117 页“当两值相等时，存储预期值”为误译，按同页上下文和函数签名写作存入期望写入的新值。认领状态示例为自拟，输出 `claimed`、`seen 1`。 |
-| 6. weak 伪失败与 strong 的选择 | Williams §5.2.3，118 页；§5.2.5，120 页的“缺失操作用 `compare_exchange_weak` 循环完成”。 | 书中循环片段原样保留。翻倍示例为自拟，十线程输出 1024。“循环用 weak、单次用 strong”沿用[旧 17.3 ⑨][o3_9]，旧稿“交换成功也返回 false”的表述不采用，见 [A7](../AUDIT.md#a7)。 |
-| 7. fetch_ 系列与复合表达式 | Williams §5.2.4–5.2.5，119–120 页。Meyers Item 40，290 页（`cout << ai` 只有读取原子）、296 页（两步操作整句不原子）。 | 指针例来自 120 页，去掉内存序片段；中文版“p减1，并返回原始值”注释与断言矛盾，按断言改为新值，运行断言通过。整数四种写法为自拟，输出 5、7、7、9。`n = n + 1` 的结论为依据 Meyers 两处的推导。[旧 17.3 ③][o3_3] 的 `fetch_add` 概念沿用。 |
-| 8. 自定义类型原子化条件与非成员函数 | Williams §5.2.6，120–121 页；§5.2.7，122–123 页的 `atomic_` 前缀函数与 `shared_ptr` 例。 | `Point` 交换为自拟，已运行。`shared_ptr` 例来自 123 页，补全 `my_data` 后运行输出 42。 |
-| 9. volatile 用于特殊内存 | Meyers Item 40，289–296 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存。 | 两段代码来自 Meyers。旧 17.3 ① 的 `volatile flag` 例作为反例回链，[旧 17.3 ①][o3_1]。对比表为整理。 |
+| [1. 普通变量的自增要分读、改、写三步，并发修改会构成数据竞争](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id1) | Williams §5.1.2，111 页；§5.2 引言，112 页。Meyers Item 40，291 页的交错四步。 | 交错表按 Meyers 四步改为普通 `int`。`hits` 计数器为自拟示例，运行输出 200000。 |
+| [2. 原子操作保证不可分割，但不等于无锁，也不等于单条指令](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id2) | Williams 第 5 章引言，109 页的“1~2 个 CPU 指令”；§5.2.1，112–113 页的 `is_lock_free` 与 `atomic_flag` 保证无锁。 | 结构体 `A` 来自[旧 17.3 ④][o3_4]，`Big` 为自拟。本机输出 true/true/false，属平台结果。纠正旧 17.3 ③“单条指令”的说法，见 [A7](../AUDIT.md#a7)。旧 17.3 ② 的“锁代价”只作引入背景。 |
+| [3. atomic_flag 只能设置和清除，足以实现自旋锁](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id3) | Williams §5.2.2，115–116 页，清单 5.1。 | 清单 5.1 去掉 acquire/release 参数，属改写；`lock_guard` 用法为自拟，运行输出 200000。 |
+| [4. atomic\<bool\> 用 load、store、exchange 读写，原子对象不能拷贝](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id4) | Williams §5.2.3，117 页；§5.2.2，116 页的不可拷贝理由。Meyers Item 40，295–296 页 `load/store` 转移值。 | `b(true)`、`load/store/exchange` 片段来自 117 页并去掉内存序参数。`bool_spinlock` 为自拟，对应[旧 17 章 README](../../Chapter17_concurrency_parallelism/README.md) 原书习题 2。拷贝编译失败已实测。 |
+| [5. 比较/交换只在当前值等于预期值时写入，失败时改写 expected](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id5) | Williams §5.2.3，117 页。 | 中文版 117 页“当两值相等时，存储预期值”为误译，按同页上下文和函数签名写作存入期望写入的新值。认领状态示例为自拟，输出 `claimed`、`seen 1`。 |
+| [6. weak 版本可能伪失败，要放进循环；strong 版本适合单次判断](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id6) | Williams §5.2.3，118 页；§5.2.5，120 页的“缺失操作用 `compare_exchange_weak` 循环完成”。 | 书中循环片段原样保留。翻倍示例为自拟，十线程输出 1024。“循环用 weak、单次用 strong”沿用[旧 17.3 ⑨][o3_9]，旧稿“交换成功也返回 false”的表述不采用，见 [A7](../AUDIT.md#a7)。 |
+| [7. 指针和整型提供 fetch_ 系列，一个表达式里的多次原子操作合起来并不原子](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id7) | Williams §5.2.4–5.2.5，119–120 页。Meyers Item 40，290 页（`cout << ai` 只有读取原子）、296 页（两步操作整句不原子）。 | 指针例来自 120 页，去掉内存序片段；中文版“p减1，并返回原始值”注释与断言矛盾，按断言改为新值，运行断言通过。整数四种写法为自拟，输出 5、7、7、9。`n = n + 1` 的结论为依据 Meyers 两处的推导。[旧 17.3 ③][o3_3] 的 `fetch_add` 概念沿用。 |
+| [8. 自定义类型要满足按字节拷贝和比较才能原子化，另有非成员版本的原子函数](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id8) | Williams §5.2.6，120–121 页；§5.2.7，122–123 页的 `atomic_` 前缀函数与 `shared_ptr` 例。 | `Point` 交换为自拟，已运行。`shared_ptr` 例来自 123 页，补全 `my_data` 后运行输出 42。 |
+| [9. volatile 用于特殊内存，不能用来做线程同步](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id9) | Meyers Item 40，289–296 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存。 | 两段代码来自 Meyers。旧 17.3 ① 的 `volatile flag` 例作为反例回链，[旧 17.3 ①][o3_1]。对比表为整理。 |
 
 <a id="optional-gap"></a>
 ## 待补证的位置

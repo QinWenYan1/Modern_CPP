@@ -1,6 +1,6 @@
 # 项目状态
 
-最后核对日期为 2026-11-29。**第 17 章进入第 5 步，17.5 原子类型与原子操作的草稿在聊天交付审阅。** 17.4 已由用户指示推进。同日用户批准把整章计划改为十一步，第 5–9 步按 Williams 书序排列。接手时先看本轮授权和验证记录。[当前计划](PLAN.md#eleven-steps)
+最后核对日期为 2026-11-30。**第 17 章停在第 5 步，[17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md)已写入工作区，等待用户阅读确认后进入 17.6。** 17.4 已由用户指示推进。2026-11-29 用户批准把整章计划改为十一步，第 5–9 步按 Williams 书序排列。接手时先看本轮授权和验证记录。[当前计划](PLAN.md#eleven-steps)
 
 ## 内容地图
 
@@ -12,6 +12,7 @@
 | [17.2 共享数据与互斥同步](../Chapter17_concurrency_parallelism/note_17_2_sharing_data_between_threads.md) | 9 点，涵盖数据竞争、锁与接口设计 | 用户认可本次笔记并转入下一篇。 |
 | [17.3 条件变量与线程协作](../Chapter17_concurrency_parallelism/note_17_3_condition_variables.md) | 9 点，已写入等待、通知、队列和关闭流程 | 用户审阅过队列例子，随后授权进入 17.4。 |
 | [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户指示开始 17.5。知识点 1 的 `optional` 来源问题推迟到第 10 步。 |
+| [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对 | 用户刚落地文稿，正在阅读审阅中，待确认后推进 17.6。 |
 
 上表的点数来自文稿。用户允许继续阅读下一篇与技术验收分别记录。各点的出处、证据强度和待确认事项见[第 17 章来源对照](sources/chapter17.md)。
 
