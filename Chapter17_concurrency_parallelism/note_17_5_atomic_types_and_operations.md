@@ -207,8 +207,10 @@ void add() {
     | `store(v)` | 存储（store） | 写入新值，可替代 `atomic_flag` 的 `clear()` |
     | `exchange(v)` | 读-改-写（read-modify-write） | 写入新值并返回旧值，可替代 `test_and_set()` |
 
-- 原子类型的赋值运算符**返回写入的值，不返回引用**。如果返回引用，想知道赋值结果就得再读一次，而这时别的线程可能已经改了它。
-- **所有原子类型都不能拷贝构造，也不能拷贝赋值**。拷贝要先读一个对象、再写另一个对象，这是两个对象上的两次独立操作，合在一起无法保证原子。
+- 原子类型的赋值运算符**返回写入的值，不返回引用**。
+    - 如果返回引用，想知道赋值结果就得再读一次，而这时别的线程可能已经改了它。
+- **所有原子类型都不能拷贝构造，也不能拷贝赋值**。
+    - 拷贝要先读一个对象、再写另一个对象，这是两个对象上的两次独立操作，合在一起无法保证原子。
 
 **示例/实践**
 
@@ -242,6 +244,9 @@ public:
 
 > ⚠️ `std::atomic<int> y = x;` 这类从另一个原子对象拷贝的写法无法编译。要转移值，写成 `std::atomic<int> y(x.load());`。读 `x` 和初始化 `y` 是两个独立操作，整句并不原子。
 
+> ⚠️ 在已有功能更完善的 `std::atomic<bool>` 的情况下，C++ 为什么还要专门设计 `std::atomic_flag`？
+> - 因为 `std::atomic_flag` 是 C++ 标准**唯一保证在所有平台上都绝对无锁**的原子类型，它通过将接口裁剪到最基础的硬件能力，充当构建自旋锁和其他原子类型的最底层基石，而 `std::atomic<bool>` 并不提供这种标准级的无锁保证。
+
 ---
 
 <a id="id5"></a>
@@ -251,7 +256,7 @@ public:
 
 **理论**
 
-- **比较/交换（compare/exchange，常称 CAS）**是原子类型编程的基石，由 `compare_exchange_weak()` 和 `compare_exchange_strong()` 两个成员函数提供。
+- **比较/交换（compare/exchange，常称 CAS）** 是原子类型编程的基石，由 `compare_exchange_weak()` 和 `compare_exchange_strong()` 两个成员函数提供。
 - 调用形式为 `obj.compare_exchange_strong(expected, desired)`，整体是一次原子的读-改-写：
 
     | 当前值与 `expected` 比较 | 对原子对象 | 对 `expected` | 返回值 |
