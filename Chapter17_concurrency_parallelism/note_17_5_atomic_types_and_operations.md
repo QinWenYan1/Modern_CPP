@@ -160,7 +160,13 @@ public:
 };
 ```
 
-它有 `lock()` 和 `unlock()`，所以可以直接交给 17.2 的 `std::lock_guard`：
+**执行过程拆解**：把 `flag` 看作“锁是否被占用”的牌子，`false`（清除）表示空闲，`true`（设置）表示已占用；构造时由 `ATOMIC_FLAG_INIT` 置为 `false`。`test_and_set()` 是不可分割的原子操作，一口气做两件事：**将 `flag` 设为 `true`，并返回修改之前的旧值**。
+
+- **线程 1 先调用 `lock()`**：`flag` 原为 `false`，`test_and_set()` 将其改为 `true` 并返回旧值 `false`；`while (false);` 条件不成立，立即跳出循环并获得锁。
+- **线程 2 此时调用 `lock()`**：`flag` 已是 `true`，`test_and_set()` 仍写入 `true` 并返回旧值 `true`；`while (true);` 条件为真，空循环体（末尾分号 `;`）原地反复调用 `test_and_set()` 空转等待（即“自旋”）。
+- **线程 1 调用 `unlock()`**：`flag.clear()` 把 `flag` 改回 `false`；线程 2 下一次 `test_and_set()` 将其改为 `true` 并拿到旧值 `false`，跳出循环获得锁。
+- 即使两个线程在同一瞬间调用 `test_and_set()`，原子性也保证只有一个线程能看到旧值 `false`，另一个必然看到 `true` 继续自旋，不会同时进入临界区。
+
 
 ```cpp
 spinlock_mutex m;
@@ -174,7 +180,9 @@ void add() {
 }
 ```
 
-两个线程各调用一次 `add()`，`total` 最终为 `200000`。
+- 如果有两个线程各调用一次 `add()`，`total` 最终为 `200000`。
+
+- 它提供了 `lock()` 和 `unlock()`，满足 `std::lock_guard` 的接口要求，因此可以直接交给 17.2 的 `std::lock_guard`（构造时自动加锁，离开作用域析构时自动解锁）。
 
 **注意点**
 
