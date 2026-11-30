@@ -257,6 +257,7 @@ public:
 **理论**
 
 - **比较/交换（compare/exchange，常称 CAS）** 是原子类型编程的基石，由 `compare_exchange_weak()` 和 `compare_exchange_strong()` 两个成员函数提供。
+- **它是整个无锁编程（Lock-Free Programming）的核心基石**：让你在不加互斥锁的情况下，安全地完成“先读取、再计算、最后写回”的复合操作而不是简单加减
 - 调用形式为 `obj.compare_exchange_strong(expected, desired)`，整体是一次原子的读-改-写：
 
     | 当前值与 `expected` 比较 | 对原子对象 | 对 `expected` | 返回值 |
