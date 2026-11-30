@@ -283,7 +283,9 @@ if (!state.compare_exchange_strong(expected, 1))
     std::cout << "seen " << expected << '\n';   // 原值不是 0，expected 被改成 1
 ```
 
-第一次输出 `claimed`，第二次输出 `seen 1`。多个线程同时用同一个 `expected = 0` 认领时，只有一个线程能成功。
+- 第一次输出 `claimed`，第二次输出 `seen 1`。
+- 如果多个线程各自持有初始值为 `0` 的局部 `expected`（不能共享同一个 `expected`，否则会产生数据竞争）。
+- 同时去认领同一个 `state`，最终只有一个线程能成功，其余线程都会返回 `false` 并在各自的 `expected` 中看到 `1`。
 
 **注意点**
 
