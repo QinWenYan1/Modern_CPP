@@ -85,7 +85,7 @@
 | [6. weak 版本可能伪失败，要放进循环；strong 版本适合单次判断](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id6) | Williams §5.2.3，118 页；§5.2.5，120 页的“缺失操作用 `compare_exchange_weak` 循环完成”。 | 书中循环片段原样保留。翻倍示例为自拟，十线程输出 1024。“循环用 weak、单次用 strong”沿用[旧 17.3 ⑨][o3_9]，旧稿“交换成功也返回 false”的表述不采用，见 [A7](../AUDIT.md#a7)。 |
 | [7. 指针和整型提供 fetch_ 系列，一个表达式里的多次原子操作合起来并不原子](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id7) | Williams §5.2.4–5.2.5，119–120 页。Meyers Item 40，290 页（`cout << ai` 只有读取原子）、296 页（两步操作整句不原子）。 | 指针例来自 120 页，去掉内存序片段；中文版“p减1，并返回原始值”注释与断言矛盾，按断言改为新值，运行断言通过。整数四种写法为自拟，输出 5、7、7、9。`n = n + 1` 的结论为依据 Meyers 两处的推导。[旧 17.3 ③][o3_3] 的 `fetch_add` 概念沿用。 |
 | [8. 自定义类型要满足按字节拷贝和比较才能原子化，另有非成员版本的原子函数](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id8) | Williams §5.2.6，120–121 页；§5.2.7，122–123 页的 `atomic_` 前缀函数与 `shared_ptr` 例。 | `Point` 交换为自拟，已运行。`shared_ptr` 例来自 123 页，补全 `my_data` 后运行输出 42。 |
-| [9. volatile 用于特殊内存，不能用来做线程同步](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id9) | Meyers Item 40，289–296 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存。 | 两段代码来自 Meyers。旧 17.3 ① 的 `volatile flag` 例作为反例回链，[旧 17.3 ①][o3_1]。对比表为整理。 |
+| [9. volatile 用于特殊内存，不能用来做线程同步](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id9) | Meyers Item 40，289–297 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存、297 页 `volatile std::atomic<int>`。 | 并发传信号例综合[旧 17.3 ①][o3_1]与 Meyers 292–293 页；计数器与 `hw_port` 例来自 Meyers 291、297 页。对比表为整理。 |
 
 <a id="optional-gap"></a>
 ## 待补证的位置
