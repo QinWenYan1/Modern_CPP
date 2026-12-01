@@ -408,9 +408,9 @@ int d = ++n;             // d == 9，n 变成 9
 
 **理论**
 
-- **`std::atomic<UDT>`（UDT 指用户定义类型）**的条件：
-    1. 使用编译器生成的拷贝赋值运算符，没有虚函数和虚基类，所有基类和非静态成员也满足这一条。这样库可以用 `memcpy` 按字节拷贝。
-    2. 可以按字节比较（bitwise equality comparable），这样比较/交换可以用 `memcmp` 判断相等。
+- **`std::atomic<UDT>`（UDT 指用户定义类型）** 的条件：
+    1. 使用编译器生成的**拷贝赋值运算符，没有虚函数和虚基类**，**所有基类和非静态成员也满足这一条**。这样库可以用 `memcpy` 按字节拷贝。
+    2. **可以按字节比较（bitwise equality comparable）**，这样比较/交换可以用 `memcmp` 判断相等。
 - 这些限制让库不必调用用户代码，也就不会在内部锁内执行用户函数而引发死锁。
 - 自定义类型的原子对象**只有** `load()`、`store()`、`exchange()`、`compare_exchange_weak/strong()`、赋值和向 `T` 的转换，没有 `fetch_` 系列。
 - `std::atomic<std::vector<int>>` 不满足条件。复杂数据结构需要的操作远不止赋值和比较，应使用互斥量保护。
