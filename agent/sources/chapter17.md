@@ -1,6 +1,6 @@
 # 第 17 章逐知识点来源对照
 
-核对日期为 2026-11-30。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 44 项对应当前工作区的 17.1–17.5。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
+核对日期为 2026-12-02。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 56 项对应当前工作区的 17.1–17.6。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
 
 ## 材料与读法
 
@@ -87,6 +87,26 @@
 | [8. 自定义类型要满足按字节拷贝和比较才能原子化，另有非成员版本的原子函数](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id8) | Williams §5.2.6，120–121 页；§5.2.7，122–123 页的 `atomic_` 前缀函数与 `shared_ptr` 例。 | `Point` 交换为自拟，已运行。`shared_ptr` 例来自 123 页，补全 `my_data` 后运行输出 42。 |
 | [9. volatile 用于特殊内存，不能用来做线程同步](../../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md#id9) | Meyers Item 40，289–297 页，含 291 页计数器、292–293 页 `valAvailable`、292 页脚注 6（顺序保证限于顺序一致）、293–295 页特殊内存、297 页 `volatile std::atomic<int>`。 | 并发传信号例综合[旧 17.3 ①][o3_1]与 Meyers 292–293 页；计数器与 `hw_port` 例来自 Meyers 291、297 页。对比表为整理。 |
 
+<a id="s17-6"></a>
+## 17.6 内存模型与内存序
+
+2026-12-01 草稿在会话交付，2026-12-02 获用户批准写入正式文件 `note_17_6_memory_model_and_memory_ordering.md`（12 点，待用户阅读确认）。全部依据为从两份 PDF 实际提取的正文及旧 17.3，可执行示例均已补足外壳并以 Apple Clang 16.0.0、C++11 编译运行验证。
+
+| 当前知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与核对边界 |
+|---|---|---|
+| [1. 内存位置界定数据竞争的边界，每个对象都有统一的修改顺序](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id1) | Williams §5.1.1–5.1.3，109–112 页（图 5.1、对象与内存位置四原则、修改顺序）。 | `PacketHeader` 依据图 5.1 改写，按译者注改为标准未命名 0 宽度位域 `unsigned : 0;`；回链 17.2 知识点 4。 |
+| [2. 编译器重排、CPU 乱序与多核缓存会打破代码书写顺序](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id2) | Williams §5.3 引言，123–125 页（清单 5.2）；§5.3.3 非排序一致内存模型，130–131 页。Meyers Item 40，292 页（独立赋值重排与硬件乱序）。 | 承接[旧 17.3 ①][o3_1]的重排背景与[旧 17.3 ⑥][o3_6]的“原子性 vs 内存序”区分。清单 5.2 修正原文 `sleep` 与 `"\m"` 笔误为 `sleep_for` 与 `"\n"`。 |
+| [3. 同步发生只在原子操作之间建立，把写线程和读线程连起来](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id3) | Williams §5.3 引言、§5.3.1，124–126 页。 | 复用清单 5.2 的 `data_ready` 读写拆解表，属教学整理。 |
+| [4. 先行发生把单线程序前和跨线程同步拼成因果链](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id4) | Williams §5.3.2，126–127 页（清单 5.3、序前与线程间先行传递性）；§5.3 图 5.2，125 页。 | 保留清单 5.3 原例；Mermaid 因果链图依据图 5.2 绘制。 |
+| [5. 六种 memory_order 对应三种内存模型，不同操作有各自的合法标签](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id5) | Williams §5.3.3 引言，127 页（六选项、三模型、架构开销）；§5.2.2，115–116 页（`clear`/`test_and_set` 标签限制）；§5.2.3，118–119 页（CAS 双内存序参数）。 | 承接[旧 17.3 ⑥][o3_6]的六种选项表（注明分组口径差异）。CAS 等价片段取自 119 页，兑现 17.5 知识点 6 伏笔。 |
+| [6. memory_order_seq_cst 保证全局单一总序，最直观但同步代价最高](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id6) | Williams §5.3.3 排序一致队列，128–130 页（清单 5.4、图 5.3）。Meyers Item 40 脚注 6，292 页（优先坚持 `seq_cst`）。 | 承接[旧 17.3 ⑩][o3_10]的默认序定位。保留清单 5.4 原例，反证推理按 129–130 页整理。 |
+| [7. memory_order_relaxed 只保原子性与单变量修改顺序，不提供跨线程同步](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id7) | Williams §5.3.3 自由序列，131–137 页（清单 5.5、计数员与记事本类比 136–137 页）。 | 保留清单 5.5 原例；沿用[旧 17.3 ⑦][o3_7]的 100 线程计数器例。不采用旧 17.3 ⑦“单线程内所有原子操作不允许重排”的过宽说法，见 [A8](../AUDIT.md#a8)。 |
+| [8. release 与 acquire 成对建立同步，acq_rel 可在多线程间传递](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id8) | Williams §5.3.3 获取-释放序列，137–143 页（清单 5.7、5.8、5.9 及 143 页单变量 `sync` 合并例、锁与 `acquire/release` 类比）。 | 承接[旧 17.3 ⑨][o3_9]的屏障直觉与三线程 `acq_rel` 场景。修正清单 5.8 放错行的注释；不采用旧 17.3 ⑨“对其他线程任意 acquire 都可见”的说法，见 [A8](../AUDIT.md#a8)。 |
+| [9. memory_order_consume 只保证数据依赖链上的可见性，实战通常改用 acquire](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id9) | Williams §5.3.3 数据相关性，143–146 页（清单 5.10、`kill_dependency`）。 | 承接[旧 17.3 ⑧][o3_8]的数据依赖对比提醒。清单 5.10 修正 `sleep` 为 `sleep_for`；不采用旧 17.3 ⑧虚构 `x.release()` 等表述，见 [A8](../AUDIT.md#a8)。 |
+| [10. 释放序列让多个消费者的读-改-写共享同一次 release 发布](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id10) | Williams §5.3.4，146–148 页（清单 5.11、图 5.7）。 | 保留清单 5.11 核心函数；补全多消费者同步链拆解。 |
+| [11. 内存栅栏把同步点放在栅栏处，原子操作与栅栏都能安全发布非原子数据](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id11) | Williams §5.3.5–5.3.6，149–152 页（清单 5.12、150 页反例、清单 5.13、152 页自旋锁同步原理）；§5.2.2 清单 5.1，116 页。 | 主代码采用清单 5.13 并对照 150 页反例；恢复清单 5.1 的 `acquire`/`release` 自旋锁以回扣 17.5 知识点 3。 |
+| [12. 概念辨析：四种一致性模型与 C++ 内存序不是一回事](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id12) | 旧 17.3 知识点 5、10；两份指定 PDF 未使用。 | 概念沿用[旧 17.3 ⑤][o3_5]的四种一致性模型及[旧 17.3 ⑩][o3_10]的工程对应关系，补充对照表与概念分界（Agent 整理）。 |
+
 <a id="optional-gap"></a>
 ## 待补证的位置
 
@@ -114,4 +134,9 @@
 [o3_1]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id1
 [o3_3]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id3
 [o3_4]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id4
+[o3_5]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id5
+[o3_6]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id6
+[o3_7]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id7
+[o3_8]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id8
 [o3_9]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id9
+[o3_10]: ../../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md#id10

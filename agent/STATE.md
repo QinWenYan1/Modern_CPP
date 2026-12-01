@@ -1,6 +1,6 @@
 # 项目状态
 
-最后核对日期为 2026-12-01。**第 17 章停在第 6 步，17.6 内存模型与内存序草稿（12 点）已在会话交付，等待用户审阅确认后写入正式文件。** 17.5 已由用户读完并指示推进。2026-11-29 用户批准把整章计划改为十一步，第 5–9 步按 Williams 书序排列。接手时先看本轮授权和验证记录。[当前计划](PLAN.md#eleven-steps)
+最后核对日期为 2026-12-02。**第 17 章停在第 6 步，[17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md)已写入工作区，等待用户阅读确认后推进到 17.7。** 17.5 已由用户读完并指示推进。2026-11-29 用户批准把整章计划改为十一步，第 5–9 步按 Williams 书序排列。接手时先看本轮授权和验证记录。[当前计划](PLAN.md#eleven-steps)
 
 ## 内容地图
 
@@ -12,7 +12,8 @@
 | [17.2 共享数据与互斥同步](../Chapter17_concurrency_parallelism/note_17_2_sharing_data_between_threads.md) | 9 点，涵盖数据竞争、锁与接口设计 | 用户认可本次笔记并转入下一篇。 |
 | [17.3 条件变量与线程协作](../Chapter17_concurrency_parallelism/note_17_3_condition_variables.md) | 9 点，已写入等待、通知、队列和关闭流程 | 用户审阅过队列例子，随后授权进入 17.4。 |
 | [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户指示开始 17.5。知识点 1 的 `optional` 来源问题推迟到第 10 步。 |
-| [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对；审阅期微调了知识点 3、5 的讲解表述 | 用户已读完并指示推进到 17.6。 |
+| [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对；审阅期润色了知识点 3、5、8、9 的表述 | 用户已读完并指示推进到 17.6。 |
+| [17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md) | 12 点，已获批写入工作区，文件名、`#id1`–`#id12` 锚点与来源台账已同步核对 | 用户刚批准落盘，等待阅读确认后推进 17.7。 |
 
 上表的点数来自文稿。用户允许继续阅读下一篇与技术验收分别记录。各点的出处、证据强度和待确认事项见[第 17 章来源对照](sources/chapter17.md)。
 
