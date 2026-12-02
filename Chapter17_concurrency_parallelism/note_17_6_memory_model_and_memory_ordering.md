@@ -83,7 +83,7 @@ struct PacketHeader {
 **理论**
 
 - 并发代码的正确性面对的不只是“线程交替执行”，还有三层底层现实：
-  1. **编译器指令重排（compiler reordering）**：在单线程语义不变的前提下，编译器可以调换两个互不依赖的读写语句（例如把 `a = b; x = y;` 重排成 `x = y; a = b;`）。
+  1. **编译器指令重排（compiler reordering）**：在单线程语义不变的前提下，在代码变成机器指令之前，编译器为了优化寄存器分配、消除冗余读写或提升指令调度空间，编译器可以调换两个互不依赖的读写语句（例如把 `a = b; x = y;` 重排成 `x = y; a = b;`）。
   2. **CPU 乱序执行（out-of-order execution）**：即使编译器按原顺序生成了机器指令，现代处理器也可能为了流水线效率乱序发射和执行无关指令。
   3. **多核缓存与写缓冲区（cache & store buffer）**：不同核心各自拥有缓存和内部缓冲区，某个核心刚写入的数据可能还没刷到其他核心可见的层级；在非顺序一致模型下，**不同线程甚至没有必要对多个变量的事件顺序达成一致**。
 - **原子性 vs 内存序（memory ordering）**：
@@ -96,12 +96,6 @@ struct PacketHeader {
 Williams 清单 5.2 展示了如何用一个 `std::atomic<bool>` 标志，让写线程向普通 `std::vector<int>` 写入数据、读线程再安全取出：
 
 ```cpp
-#include <atomic>
-#include <chrono>
-#include <iostream>
-#include <thread>
-#include <vector>
-
 std::vector<int> data;
 std::atomic<bool> data_ready(false);
 
@@ -127,7 +121,7 @@ void writer_thread()
 
 **注意点**
 
-> ⚠️ 不要把“写进了 `std::atomic`”等同于“周围所有变量都自动有序”。如果把清单 5.2 中 `data_ready` 的读写都改成 `memory_order_relaxed`，即便 `data_ready` 本身仍是原子的，读线程看到 `true` 后去读 `data[0]` 依然是数据竞争（未定义行为）。
+> ⚠️ 不要把“写进了 `std::atomic`”等同于“周围所有变量都自动有序”。如果把清单 5.2 中 `data_ready` 的读写都改成最弱的 `memory_order_relaxed`（详见[知识点7](#id7)），即便 `data_ready` 本身仍是原子的，读线程看到 `true` 后去读 `data[0]` 依然是数据竞争（未定义行为）。
 
 > 📋 Williams 中文版清单 5.2 原文写的是早期草案写法 `sleep(std::milliseconds(1))` 且把 `"\n"` 误印为 `"\m"`，此处已按 C++11 标准更正为 `sleep_for(std::chrono::milliseconds(1))` 和 `"\n"`。
 
@@ -144,7 +138,7 @@ void writer_thread()
   - 它**只能建立在原子操作之间**（`std::mutex` 解锁与加锁、`promise` 与 `future` 之所以能同步，是因为底层封装了原子操作）。
 - **什么时候才算“对上暗号”（三个缺一不可的条件）**：
   1. **操作的是同一个原子变量 `x`**：线程 A 写 `x`、线程 B 读 `y`，不会同步。
-  2. **两端带有配对的内存序标记**：例如默认 `seq_cst`（自动配对），或写端用 `release`、读端用 `acquire`；如果用 `relaxed`，就**不会**建立同步。
+  2. **两端带有配对的内存序标记**（六种内存序将在[知识点5](#id5)–[知识点8](#id8)详细展开，此处先知道“默认不写参数就自动满足”即可）：例如默认的 `seq_cst`（见[知识点6](#id6)），或写端 `release` 配读端 `acquire`（见[知识点8](#id8)）；若改为最弱的 `relaxed`（见[知识点7](#id7)），则**不会**建立同步。
   3. **运行时读线程真的读到了写线程写入的值**：
      - ✅ 读到写操作 `W` 直接写入的值（或同一线程在 `W` 之后的写、或任意线程在 `W` 之后连续原子读-改-写 RMW 写入的值，见[知识点10](#id10)）→ **建立同步**。
      - ❌ 读线程跑得太快，只读到了写入前的旧值（如 `false`）→ **没对上暗号，不建立同步**。
@@ -305,7 +299,7 @@ b.compare_exchange_weak(expected, true,
 
 **理论**
 
-- **顺序一致（sequentially consistent，`memory_order_seq_cst`）** 在 `acquire/release` 成对同步的基础上，多加了一条最强的硬约束——**全局单一总序（single total order）**：
+- **顺序一致（sequentially consistent，`memory_order_seq_cst`）** 在 `acquire/release` 成对同步（详见[知识点8](#id8)）的基础上，多加了一条最强的硬约束——**全局单一总序（single total order）**：
   - 不仅同一个原子变量有统一顺序，**程序中所有不同原子变量上的 `seq_cst` 读写，也全被拉进同一张全局排号表**。
   - **落地现象**：假设线程 `a` 执行 `x.store(true, seq_cst)`，线程 `b` 执行 `y.store(true, seq_cst)`。在这张全局排号表里，两者必分先后（要么 `x` 先变，要么 `y` 先变），❌ **绝对禁止**线程 `c` 看到“`x` 变了但 `y` 还没变”，**同时**线程 `d` 看到“`y` 变了但 `x` 还没变”。
   - 如果程序里所有原子操作都用 `seq_cst`，整个多线程程序的结果就等价于把各线程的代码交错穿插成一条单线程来跑，最符合人类直觉。
