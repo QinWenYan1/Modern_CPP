@@ -167,16 +167,23 @@ void writer_thread()
 
 **理论**
 
-- **先行发生（happens-before）的实际效果**：只要能推出 **`A happens-before B`**，就意味着两件硬保证同时成立——**A 写入的内存结果在 B 执行时一定可见，且 A、B 之间不构成数据竞争**。
-- **怎么拼出一条 `happens-before` 链？（就像接三段水管）**
-  1. **单线程内靠代码顺序——序前（sequenced-before）**：
-     - 同一线程里，上一条语句的所有操作都序前于下一条语句（所以写 `data.push_back(42)` 先行于 `data_ready = true`）。
-     - 例外：**同一条语句内**的多个子表达式（比如函数调用的两个实参 `foo(f(), g())`）求值顺序未指定，彼此**没有**先行关系（逗号运算符、`&&`/`||` 等短路规则除外）。
-  2. **跨线程靠原子配对——线程间先行（inter-thread happens-before）**：
-     - 如果线程 1 的原子写 `synchronizes-with` 线程 2 的原子读，那么这次原子写就跨线程先行于这次原子读。
-  3. **传递性首尾相连**：把“单线程序前”和“跨线程同步”顺着箭头拼起来，就能从头传到尾：
-     `线程 1 写普通变量 data` → `线程 1 写原子标志` ==同步==> `线程 2 读到原子标志` → `线程 2 读普通变量 data`
-- **工程意义**：你不需要把所有共享数据都做成原子变量；单线程里改完一整批普通数据后，只需在最后做**一次**原子同步，就能把整批修改安全交接给另一个线程。
+回到清单 5.2 的四行核心代码，其实整件事就是一道**接力不等式 `A < B < C < D ⇒ A < D`**：
+
+```cpp
+// 线程 1（写）                     // 线程 2（读）
+(A) data.push_back(42);            (C) while (!data_ready.load()); // 读到 true
+(B) data_ready = true;             (D) std::cout << data[0];
+```
+
+- **为什么要多一个 `happens-before` 概念？**
+  - 上一节的 **同步发生（`synchronizes-with`）** 只覆盖中间那一次原子变量交接棒：**`(B) data_ready = true` → `(C) data_ready.load() == true`**，并没有直接管普通变量 `data`。
+  - **先行发生（`happens-before`）** 就是把“同线程上下句顺序”和“跨线程交接棒”串在一起，证明 **`(A)` 严格排在 `(D)` 前面**：
+    1. **线程 1 内上下句（序前 `sequenced-before`）**：`(A)` 在 `(B)` 上一行 ⇒ **`A < B`**。
+    2. **跨线程交接棒（同步发生 `synchronizes-with`）**：`(B)` 写 `data_ready = true`、`(C)` 读到 `true` ⇒ **`B < C`**。
+    3. **线程 2 内上下句（序前 `sequenced-before`）**：`(C)` 在 `(D)` 上一行 ⇒ **`C < D`**。
+  - **三段一串**：**`A < B < C < D` ⇒ `A happens-before D`**！
+- **推出 `A happens-before D` 后的硬保证**：`(A)` 写入的结果在 `(D)` 处**一定可见**，且就算 `data` 是普通非原子变量，`(A)` 和 `(D)` 之间也**不构成数据竞争**。
+- **单线程内顺带注意一个小坑**：分号隔开的两条语句一定有先后（`sequenced-before`），但**同一条语句里的多个函数实参**（如 `foo(get_num(), get_num())`）求值顺序未指定，彼此没有先后关系。
 
 **示例/实践**
 
@@ -212,10 +219,10 @@ flowchart LR
     R1["读线程 (1)<br/>load() -> true"]
     R2["读线程 (2)<br/>读 data[0]"]
 
-    W1 -->|"sequenced-before<br/>(happens-before)"| W2
-    W2 ==>|"synchronizes-with<br/>(inter-thread happens-before)"| R1
+    W1 -->|"sequenced-before<br/>(A < B)"| W2
+    W2 ==>|"synchronizes-with<br/>(B < C 交接棒)"| R1
     R0 -.->|"sequenced-before"| R1
-    R1 -->|"sequenced-before<br/>(happens-before)"| R2
+    R1 -->|"sequenced-before<br/>(C < D)"| R2
 ```
 
 - 推导结果：`(3) 写 data` → `(4) 写 data_ready` ⇒ `(1) 读到 true` → `(2) 读 data[0]`。
