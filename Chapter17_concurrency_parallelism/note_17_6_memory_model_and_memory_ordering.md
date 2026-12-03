@@ -198,8 +198,6 @@ void writer_thread()
 先看单线程内“同一条语句没有先行关系”的反例（Williams 清单 5.3）：
 
 ```cpp
-#include <iostream>
-
 void foo(int a, int b)
 {
     std::cout << a << "," << b << std::endl;
@@ -282,8 +280,6 @@ flowchart LR
 Williams §5.2.3 演示了 CAS 单参数与双参数的等价写法：
 
 ```cpp
-#include <atomic>
-
 std::atomic<bool> b(false);
 bool expected = false;
 
@@ -325,10 +321,6 @@ b.compare_exchange_weak(expected, true,
 Williams 清单 5.4 用四个线程（两个写线程、两个读线程）展示了只有全局总序才能提供的强保证：
 
 ```cpp
-#include <atomic>
-#include <cassert>
-#include <thread>
-
 std::atomic<bool> x, y;
 std::atomic<int> z;
 
@@ -432,10 +424,6 @@ flowchart LR
 Williams 清单 5.5 只需要两个线程，就能演示 `relaxed` 打破代码书写顺序的现象：
 
 ```cpp
-#include <atomic>
-#include <cassert>
-#include <thread>
-
 std::atomic<bool> x, y;
 std::atomic<int> z;
 
