@@ -373,7 +373,27 @@ int main()
 }
 ```
 
-**为什么 `assert(z.load() != 0)` 绝不会触发？** 用反证法一步看透：
+**为什么 `assert(z.load() != 0)` 绝不会触发？** 看一条全局排号时间线（假设本次运行 `x` 先于 `y`）：
+
+```mermaid
+flowchart LR
+    subgraph TA["线程 a"]
+        A1["1. x = true (seq_cst)"]
+    end
+    subgraph TC["线程 c"]
+        C1["读到 x == true"] --> C2["3. 读 y == false"]
+    end
+    subgraph TB["线程 b"]
+        B1["2. y = true (seq_cst)"]
+    end
+    subgraph TD["线程 d"]
+        D1["读到 y == true"] --> D2["4. 读 x 必为 true (z >= 1)"]
+    end
+
+    A1 ==>|"同步"| C1
+    C2 -.->|"全局总序：y 必在后面写"| B1
+    B1 ==>|"同步"| D1
+```
 
 1. 所有操作都是 `seq_cst`，存在唯一的一条全局总序，因此 `write_x`（1）和 `write_y`（2）必有先后。
 2. 假设 `read_x_then_y` 中 `y.load()`（3）返回了 `false`。在全局总序中，这意味着：`(1) 写 x` → 读到 `x == true` → `(3) 读到 y == false` → `(2) 写 y`。也就是说，**`(1) 写 x` 必然排在 `(2) 写 y` 之前**。
@@ -443,6 +463,19 @@ int main()
     b.join();
     assert(z.load() != 0);                                    // 5：可能触发！
 }
+```
+
+```mermaid
+flowchart LR
+    subgraph TA["线程 a"]
+        A1["1. x = true (relaxed)"] -->|"同线程序前"| A2["2. y = true (relaxed)"]
+    end
+    subgraph TB["线程 b"]
+        B1["3. 读到 y == true (relaxed)"] -->|"同线程序前"| B2["4. 读 x 可能仍为 false"]
+    end
+
+    A2 -.->|"网线 y 先到达（无同步）"| B1
+    A1 -.->|"网线 x 延迟（无同步）"| B2
 ```
 
 - 尽管在同一线程里（1）序前于（2），但 `x` 和 `y` 是两个不同变量，且（2）与（3）都是 `relaxed`，**没有建立 `synchronizes-with`**。因此线程 `b` 读到 `y == true` 后，在（4）处完全可能读到 `x == false`，导致 `z == 0` 触发断言。
@@ -533,6 +566,18 @@ void read_y_then_x()
 // 最终 assert(z.load() != 0) 绝不会触发
 ```
 
+```mermaid
+flowchart LR
+    subgraph TA["线程 a"]
+        A1["1. x = true (relaxed)"] -->|"前不越过 release"| A2["2. y = true (release)"]
+    end
+    subgraph TB["线程 b"]
+        B1["3. 读到 y == true (acquire)"] -->|"后不越过 acquire"| B2["4. 读 x 必为 true"]
+    end
+
+    A2 ==>|"synchronizes-with 成对同步"| B1
+```
+
 - 推导链：`写 x (1)` —序前→ `release 写 y (2)` ==同步==> `acquire 读到 y==true (3)` —序前→ `读 x (4)`。
 - 即使 `x` 本身只用 `relaxed`，因为它在 `release` 之前写入，而读 `x` 在 `acquire` 之后执行，`(1) happens-before (4)`，断言绝不会触发。
 
@@ -561,6 +606,22 @@ void thread_3()
     while (sync.load(std::memory_order_acquire) < 2);         // 4：获取阶段 2
     assert(data.load(std::memory_order_relaxed) == 42);       // 5：必然为 42
 }
+```
+
+```mermaid
+flowchart LR
+    subgraph T1["线程 1"]
+        N1["1. data = 42 (relaxed)"] --> N2["2. sync = 1 (release)"]
+    end
+    subgraph T2["线程 2"]
+        N3["3. CAS sync: 1 -> 2 (acq_rel)"]
+    end
+    subgraph T3["线程 3"]
+        N4["4. 读到 sync == 2 (acquire)"] --> N5["5. 读 data 必为 42"]
+    end
+
+    N2 ==>|"同步 1 (release -> acquire)"| N3
+    N3 ==>|"同步 2 (release -> acquire)"| N4
 ```
 
 - 线程 2 的 `compare_exchange_strong` 用了 `memory_order_acq_rel`：它先以 `acquire` 同步了线程 1 的 `release`，再以 `release` 同步给线程 3 的 `acquire`。线程 2 根本没访问 `data`，线程 3 照样必然看到 `42`。
@@ -630,6 +691,21 @@ void use_x()
     assert(x->s == "hello");                                  // 5：必通过（依赖 x）
     assert(a.load(std::memory_order_relaxed) == 99);          // 6：不保证通过！
 }
+```
+
+```mermaid
+flowchart LR
+    subgraph T1["线程 1"]
+        X1["x->i = 42, x->s = hello"] --> X2["1. a = 99 (relaxed)"] --> X3["2. p = x (release)"]
+    end
+    subgraph T2["线程 2"]
+        Y1["3. 读到 p (consume)"] --> Y2["4-5. 读 x->i / x->s 必可见"]
+        Y1 --> Y3["6. 读 a 不保证看到 99"]
+    end
+
+    X3 ==>|"仅沿数据依赖同步"| Y1
+    X1 -.->|"依赖指针 x 保证可见"| Y2
+    X2 -.->|"与 x 无依赖 不保证"| Y3
 ```
 
 - 断言（4）和（5）通过 `x` 解引用，对（3）处的 `p.load(consume)` 携带依赖，因此保证看到 `42` 和 `"hello"`。
