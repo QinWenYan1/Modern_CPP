@@ -94,10 +94,10 @@
 
 | 当前知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与核对边界 |
 |---|---|---|
-| [1. 内存位置界定数据竞争的边界，每个对象都有统一的修改顺序](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id1) | Williams §5.1.1–5.1.3，109–112 页（图 5.1、对象与内存位置四原则、修改顺序）。 | `PacketHeader` 依据图 5.1 改写，按译者注改为标准未命名 0 宽度位域 `unsigned : 0;`；回链 17.2 知识点 4。 |
+| [1. 内存模型界定内存位置边界，并保证单变量有统一的修改顺序](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id1) | Williams §5.1 引言、§5.1.1–5.1.3，109–112 页（内存模型定位、图 5.1、对象与内存位置四原则、修改顺序）。 | `PacketHeader` 依据图 5.1 改写，按译者注改为标准未命名 0 宽度位域 `unsigned : 0;`；回链 17.2 知识点 4。 |
 | [2. 编译器重排、CPU 乱序与多核缓存会打破代码书写顺序](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id2) | Williams §5.3 引言，123–125 页（清单 5.2）；§5.3.3 非排序一致内存模型，130–131 页。Meyers Item 40，292 页（独立赋值重排与硬件乱序）。 | 承接[旧 17.3 ①][o3_1]的重排背景与[旧 17.3 ⑥][o3_6]的“原子性 vs 内存序”区分。清单 5.2 修正原文 `sleep` 与 `"\m"` 笔误为 `sleep_for` 与 `"\n"`。 |
 | [3. 同步发生只在原子操作之间建立，把写线程和读线程连起来](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id3) | Williams §5.3 引言、§5.3.1，124–126 页。 | 复用清单 5.2 的 `data_ready` 读写拆解表，属教学整理。 |
-| [4. 先行发生把单线程序前和跨线程同步拼成因果链](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id4) | Williams §5.3.2，126–127 页（清单 5.3、序前与线程间先行传递性）；§5.3 图 5.2，125 页。 | 保留清单 5.3 原例；Mermaid 因果链图依据图 5.2 绘制。 |
+| [4. 先行发生串联单线程序前与跨线程同步，消除普通变量的数据竞争](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id4) | Williams §5.3.2，126–127 页（清单 5.3、序前与线程间先行传递性）；§5.3 图 5.2，125 页。 | 保留清单 5.3 原例；Mermaid 因果链图依据图 5.2 绘制。 |
 | [5. 六种 memory_order 对应三种内存模型，不同操作有各自的合法标签](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id5) | Williams §5.3.3 引言，127 页（六选项、三模型、架构开销）；§5.2.2，115–116 页（`clear`/`test_and_set` 标签限制）；§5.2.3，118–119 页（CAS 双内存序参数）。 | 承接[旧 17.3 ⑥][o3_6]的六种选项表（注明分组口径差异）。CAS 等价片段取自 119 页，兑现 17.5 知识点 6 伏笔。 |
 | [6. memory_order_seq_cst 保证全局单一总序，最直观但同步代价最高](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id6) | Williams §5.3.3 排序一致队列，128–130 页（清单 5.4、图 5.3）。Meyers Item 40 脚注 6，292 页（优先坚持 `seq_cst`）。 | 承接[旧 17.3 ⑩][o3_10]的默认序定位。保留清单 5.4 原例，反证推理按 129–130 页整理。 |
 | [7. memory_order_relaxed 只保原子性与单变量修改顺序，不提供跨线程同步](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id7) | Williams §5.3.3 自由序列，131–137 页（清单 5.5、计数员与记事本类比 136–137 页）。 | 保留清单 5.5 原例；沿用[旧 17.3 ⑦][o3_7]的 100 线程计数器例。不采用旧 17.3 ⑦“单线程内所有原子操作不允许重排”的过宽说法，见 [A8](../AUDIT.md#a8)。 |
