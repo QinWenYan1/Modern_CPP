@@ -486,7 +486,7 @@ std::cout << "current counter: " << counter << std::endl;     // 必然是 100
 - **获取-释放序（acquire-release ordering）** 在 `relaxed` 的基础上引入了**成对同步（pairwise synchronization）**：
   - **`memory_order_release`（释放）**：用于写操作（或 RMW）。它保证本线程中位于它**之前**的所有读写操作，都不会被重排到它之后，并且对与之同步的获取操作可见（形象地说：**前面的操作不能往下越过我**）。
   - **`memory_order_acquire`（获取）**：用于读操作（或 RMW）。它保证本线程中位于它**之后**的所有读写操作，都不会被重排到它之前（形象地说：**后面的操作不能往上越过我**）。
-  - **`memory_order_acq_rel`（获取-释放）**：仅用于**读-改-写（RMW）**操作，同时兼具 `acquire` 和 `release` 语义，既能与前面的 `release` 同步，又能与后面的 `acquire` 同步（**两边都不能越过**）。
+  - **`memory_order_acq_rel`（获取-释放）**：仅用于 **读-改-写（RMW）** 操作，同时兼具 `acquire` 和 `release` 语义，既能与前面的 `release` 同步，又能与后面的 `acquire` 同步（**两边都不能越过**）。
 - **核心边界（面试高频陷阱！）**：
   - `release` 与 `acquire` **没有全局单一总序**！同步只发生在**同一个原子变量**上、且 `acquire` 确实读到了 `release` 写入的值（或其释放序列上的值）的那一对线程之间。
   - 如果变量 `x` 和 `y` 由**两个不同线程**分别 `release` 写入，两个读线程各自 `acquire` 读取时，依然可能看到相反的顺序。
