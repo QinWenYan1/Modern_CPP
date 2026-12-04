@@ -529,15 +529,12 @@ std::cout << "current counter: " << counter << std::endl;     // 必然是 100
 // assert(z.load() != 0);   // 可能触发！
 ```
 
-- 因为 `x` 和 `y` 是由**两个独立线程**分别写的，`write_x` 与 `write_y` 之间没有任何 `happens-before` 约束。`read_x_then_y` 可以看到 `x==true, y==false`，同时 `read_y_then_x` 可以看到 `y==true, x==false`，最终 `z == 0` 触发断言！
+- 因为 `x` 和 `y` 是由**两个独立线程**分别写的，`write_x` 与 `write_y` 之间没有任何 `happens-before` 约束。
+- `read_x_then_y` 可以看到 `x==true, y==false`，同时 `read_y_then_x` 可以看到 `y==true, x==false`，最终 `z == 0` 触发断言！
 
 **对照 2：单线程先写后发布（Williams 清单 5.8）**——把清单 5.5 的 `y` 改为 `release`/`acquire`：
 
 ```cpp
-#include <atomic>
-#include <cassert>
-#include <thread>
-
 std::atomic<bool> x, y;
 std::atomic<int> z;
 
