@@ -645,12 +645,6 @@ flowchart LR
 Williams 清单 5.10 对比了“有数据依赖的指针成员”和“无数据依赖的无关变量 `a`”：
 
 ```cpp
-#include <atomic>
-#include <cassert>
-#include <chrono>
-#include <string>
-#include <thread>
-
 struct X
 {
     int i;
@@ -717,7 +711,7 @@ flowchart LR
   - 当一个原子变量上的写操作 `W` 带有 `release`、`acq_rel` 或 `seq_cst` 语义时，由 `W` 开启一条**释放序列**。
   - 这条序列包含 `W` 本身，以及在**同一原子变量**的修改顺序中紧跟在 `W` 后面的：
     1. **同一线程**对该变量的后续写操作；
-    2. **任意线程**对该变量的原子**读-改-写（RMW）**操作（如 `fetch_sub`、`compare_exchange_*`），**无论这些 RMW 操作自身使用什么内存序（哪怕是 `memory_order_relaxed`）**。
+    2. **任意线程**对该变量的原子 **读-改-写（RMW）** 操作（如 `fetch_sub`、`compare_exchange_*`），**无论这些 RMW 操作自身使用什么内存序（哪怕是 `memory_order_relaxed`）**。
 - **同步效果**：只要某次 `acquire`（或 `seq_cst`）读操作读到了这条释放序列中**任何一个操作写入的值**，最初的发布操作 `W` 就依然与这次 `acquire` 同步（`W synchronizes-with R`）。
 - **价值**：多个消费者只需要各自用 `acquire` 做 `fetch_sub`，就能各自直接与生产者的 `release` 同步，**不需要把 `fetch_sub` 升级成 `acq_rel`**，避免了消费者之间无意义的同步开销。
 
