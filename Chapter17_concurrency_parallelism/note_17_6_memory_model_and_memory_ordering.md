@@ -703,67 +703,66 @@ flowchart LR
 <a id="id10"></a>
 ## ✅ 知识点10: 释放序列让多个消费者的读-改-写共享同一次 release 发布
 
-前面的例子都是“一个写线程 `release` 写入一个值，一个读线程 `acquire` 读到那个值”。但如果有一个生产者放了 20 个任务并执行 `count.store(20, release)`，随后**两个消费者线程**分别用 `count.fetch_sub(1, acquire)` 抢下标：第一个消费者读到 `20` 并把 `count` 改成 `19`，第二个消费者读到的是 `19`——这已经不是生产者直接写入的 `20` 了！第二个消费者还能安全读取生产者写入的队列数据吗？
+线程 A 写完普通数据后用 `count.store(2, release)` 发布，两个消费者 B、C 并发调用 `count.fetch_sub(1, acquire)` 抢号。先抢到的人读到 `2`（改成 `1`），后抢到的人读到的是 `1`——已经不是 A 写的 `2` 了！后抢到的人还能安全读到 A 的数据吗？消费者需要把 `acquire` 升级成更贵的 `acq_rel` 吗？
 
 **理论**
 
-- **释放序列（release sequence）** 正是用来解决“一写多读 + 中间有原子读-改-写”的规则：
-  - 当一个原子变量上的写操作 `W` 带有 `release`、`acq_rel` 或 `seq_cst` 语义时，由 `W` 开启一条**释放序列**。
-  - 这条序列包含 `W` 本身，以及在**同一原子变量**的修改顺序中紧跟在 `W` 后面的：
-    1. **同一线程**对该变量的后续写操作；
-    2. **任意线程**对该变量的原子 **读-改-写（RMW）** 操作（如 `fetch_sub`、`compare_exchange_*`），**无论这些 RMW 操作自身使用什么内存序（哪怕是 `memory_order_relaxed`）**。
-- **同步效果**：只要某次 `acquire`（或 `seq_cst`）读操作读到了这条释放序列中**任何一个操作写入的值**，最初的发布操作 `W` 就依然与这次 `acquire` 同步（`W synchronizes-with R`）。
-- **价值**：多个消费者只需要各自用 `acquire` 做 `fetch_sub`，就能各自直接与生产者的 `release` 同步，**不需要把 `fetch_sub` 升级成 `acq_rel`**，避免了消费者之间无意义的同步开销。
+- **一句话结论**：**不需要升级成 `acq_rel`！** 消费者只写 `acquire` 就够了，后抢到的人依然安全。
+- **原因——释放序列（release sequence）**：
+  - 当线程 A 用 `release`（或 `acq_rel`/`seq_cst`）写下 `2` 开了头，后面由**任意线程的原子读-改-写（RMW，如 `fetch_sub`、`CAS`）**接力改出来的 **`2 → 1 → 0`**（哪怕这些 RMW 自己不带 `release`），全部算同一次 `release` 的延续。
+  - 只要某线程用 `acquire` 读到这条链上的**任意一个值**（比如 `1`），就**直接与最初的 A 同步**（绕过 B，直接认 A 的账）。
+- **和知识点 8（必须用 `acq_rel`）的边界**：
+
+  | 后来的线程 C 想看谁写的数据？ | 先来的线程 B 怎么写？ | 实际同步关系 |
+  |---|---|---|
+  | 只看 **A** 写的数据（`data = 42`） | 只写 `acquire`（靠释放序列省开销） | `A → B`、`A → C`（B 与 C 不同步） |
+  | 要看 **B** 自己新写的数据 | 必须写 `acq_rel`（见[知识点8](#id8)） | `A → B → C` |
 
 **示例/实践**
 
-Williams 清单 5.11 用一个原子计数 `count` 让两个消费者线程并发消费生产者填好的 `queue_data`：
+把 Williams 清单 5.11（多消费者领任务）简化为最核心的 3 线程版本：
 
 ```cpp
-#include <atomic>
-#include <thread>
-#include <vector>
+int data = 0;                 // 普通共享数据
+std::atomic<int> count(0);    // 原子计数
 
-std::vector<int> queue_data;
-std::atomic<int> count;
+// 线程 A：准备数据并发布
+data = 42;
+count.store(2, std::memory_order_release);               // 写入 2，开启释放序列
 
-void populate_queue()
-{
-    unsigned const number_of_items = 20;
-    queue_data.clear();
-    for (unsigned i = 0; i < number_of_items; ++i)
-    {
-        queue_data.push_back(i);
-    }
-    count.store(number_of_items, std::memory_order_release);  // 1：初始化存储，开启释放序列
-}
+// 线程 B、C 并发抢号（谁先谁后由调度决定；假设本次 B 先抢到 2，C 后抢到 1）
+// 线程 B：
+int b = count.fetch_sub(1, std::memory_order_acquire);   // 读到 2，改成 1 → 读 data 必为 42 ✅
 
-void consume_queue_items()
-{
-    while (true)
-    {
-        int item_index;
-        if ((item_index = count.fetch_sub(1, std::memory_order_acquire)) <= 0) // 2：RMW 延续释放序列
-        {
-            wait_for_more_items();                            // 3：等待更多元素
-            continue;
-        }
-        process(queue_data[item_index - 1]);                  // 4：安全读取 queue_data
-    }
-}
+// 线程 C：
+int c = count.fetch_sub(1, std::memory_order_acquire);   // 读到 1，改成 0 → 读 data 必为 42 ✅
 ```
 
-- **同步链路拆解**：
-  1. 线程 `a` 填完 `queue_data` 后执行 `count.store(20, release)`（1），开启以 `20` 为起点的释放序列。
-  2. 消费者 `b` 执行 `count.fetch_sub(1, acquire)` 读到 `20` 并写入 `19`：它既与（1）同步，又因为它是原子 RMW，把 `19` 续接进了同一条释放序列。
-  3. 消费者 `c` 执行 `count.fetch_sub(1, acquire)` 读到 `19` 并写入 `18`：虽然 `19` 是消费者 `b` 写入的，且 `b` 的 `fetch_sub` 没有 `release` 语义，但 `19` 仍在（1）的释放序列中，因此生产者 `a` 的 `store(20, release)` 依然直接与消费者 `c` 的 `fetch_sub` 同步！
-  4. 消费者 `b` 和 `c` 之间**不需要**建立 `happens-before`，它们各自只同步于生产者 `a`，并各自读取不同的 `queue_data[item_index - 1]`，完全安全。
+```mermaid
+flowchart LR
+    subgraph TA["线程 A（生产）"]
+        A1["data = 42"] --> A2["count.store(2, release)"]
+    end
+    subgraph TB["线程 B（先抢到）"]
+        B1["fetch_sub(acquire): 2 -> 1"] --> B2["读 data == 42"]
+    end
+    subgraph TC["线程 C（后抢到）"]
+        C1["fetch_sub(acquire): 1 -> 0"] --> C2["读 data == 42"]
+    end
+
+    A2 ==>|"直接同步 (读到 2)"| B1
+    B1 -.->|"RMW 延续释放序列 (B/C 不同步)"| C1
+    A2 ==>|"靠释放序列直接同步 (读到 1)"| C1
+```
+
+- 因为 `fetch_sub` 是原子 RMW，B 和 C **不可能同时读到 `2`**，必然一人拿 `2`、一人拿 `1`（反过来 C 先拿 `2`、B 后拿 `1` 完全同理）。
+- 无论谁后拿到 `1`，都靠释放序列**直接和 A 同步**，因此 B、C 之间无需互相加 `release` 就能各自安全读取 `data == 42`。
 
 **注意点**
 
-> ⚠️ **什么会打断释放序列？** 如果有**另一个线程**对 `count` 执行了一次普通的原子 `store()`（不是 RMW，也不是原发布线程的写），释放序列就会在那里中断；后续线程读到那个新 `store()` 写入的值时，不再自动与最初的 `release` 同步。
+> ⚠️ **什么会打断释放序列？** 如果有**另一个线程**用普通 `count.store(...)` 直接覆盖写（不是 `fetch_sub` 这类 RMW，也不是原发布线程 A 自己的写），释放序列就会中断，后续读操作不再自动与 A 同步。
 
-> 💡 面试里常考智能指针 `std::shared_ptr` 引用计数释放或批量任务分发，背后用 `fetch_sub` 延续同步链正是释放序列的经典应用。
+> 💡 经典应用场景：多消费者用原子计数器领任务（Williams 清单 5.11 队列模型）以及 `std::shared_ptr` 多线程减少引用计数。
 
 ---
 
