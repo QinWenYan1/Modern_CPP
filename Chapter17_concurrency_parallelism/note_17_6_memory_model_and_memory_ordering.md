@@ -769,95 +769,61 @@ flowchart LR
 <a id="id11"></a>
 ## ✅ 知识点11: 内存栅栏把同步点放在栅栏处，原子操作与栅栏都能安全发布非原子数据
 
-前面都是把内存序标签直接贴在某一次原子操作上。能不能让所有原子操作都只用 `relaxed`，而在两段代码之间单独画一条“不修改任何数据的线”来规定顺序？更进一步，这些底层原子操作和栅栏，到底是怎么保护普通的**非原子变量**、并撑起 17.5 那把自旋锁的？
+前面都是把 `release` / `acquire` 贴在原子变量上。能不能让原子变量全用最轻的 `relaxed`，改成在代码中间单独画一道“拦网”来防重排、保护普通变量？
 
 **理论**
 
-- **内存栅栏（fence / memory barrier）**：调用 `std::atomic_thread_fence(memory_order)`，它**不读写任何变量**，只是在代码里画一道“禁止重排越过的红线”，常配合 `memory_order_relaxed` 使用。
-- **双栅栏的“夹心”配对结构（一眼看懂同步点在哪）**：
-  ```text
-  线程 A：写普通数据 x   ──→  [ release 栅栏 ]  ──→  relaxed 写原子标志 y = true
-                                      ║ (当线程 B 读到 y == true 时，两道栅栏同步)
-  线程 B：relaxed 读 y == true ──→  [ acquire 栅栏 ]  ──→  安全读普通数据 x（必为新值）
-  ```
-  - 栅栏也可以单边配对（`release` 栅栏 ↔ `acquire` 读；`release` 写 ↔ `acquire` 栅栏）。
-- **最容易踩的坑：同步点在栅栏本身，必须“夹在中间”！**
-  - ✅ 正确：`写 x` → `release 栅栏` → `写 y`（栅栏把 `x` 和 `y` 隔开了）。
-  - ❌ 错误：`release 栅栏` → `写 x` → `写 y`（栅栏放最前面，没有隔开 `x` 和 `y`，两者仍可重排）。
-- **为什么原子操作/栅栏能安全保护普通（非原子）变量？**
-  - 只要满足 `普通写 x` → `同步起点` ==同步==> `同步终点` → `普通读 x`，就建立了 `普通写 x happens-before 普通读 x`，所以 `x` 即使不是原子变量，也**完全没有数据竞争**。
-  - **高阶锁的底层真相**（回收 17.5 [知识点3](./note_17_5_atomic_types_and_operations.md#id3)）：互斥量与自旋锁本质就是同一标志位上的 **`lock() = acquire`** 和 **`unlock() = release`**。线程 1 临界区改普通数据 → `unlock(release)` ==同步==> 线程 2 `lock(acquire)` → 线程 2 读写临界区普通数据，因此临界区内的普通变量全部安全。
+1. **内存栅栏（`std::atomic_thread_fence`）= 单独插在代码中间的“拦网”**：
+   - 它**不读写任何变量**，只负责拦住指令重排，常配合 `memory_order_relaxed` 使用（也可与带序原子操作单边配对）。
+   - **唯一铁律——必须夹在“普通数据 `x`”和“原子标志 `y`”中间**：
+     - ✅ `写 x` → `release 栅栏` → `relaxed 写 y`（隔开了 `x` 和 `y`，有效）
+     - ❌ `release 栅栏` → `写 x` → `relaxed 写 y`（放最前面没隔开两者，失效）
+   - **省在哪**：读线程在 `while` 循环里空转 1000 次全用 `relaxed`，直到读到 `true` 跳出循环后才过一次 `acquire` 栅栏。
+2. **保护普通变量与锁的底层真相**（回收 17.5 [知识点3](./note_17_5_atomic_types_and_operations.md#id3)）：
+   - 无论用带序原子操作还是栅栏，只要把普通变量的读写夹在同步两端，就建立了 `happens-before`、彻底消除数据竞争。
+   - 互斥量与自旋锁的底层正是这一套：**`lock() = acquire`**、**`unlock() = release`**。
 
 **示例/实践**
 
-**示例 1：用双栅栏发布普通的非原子变量 `x`（Williams 清单 5.13，由清单 5.12 演进）**
+**示例 1：双栅栏发布普通非原子变量 `x`（由 Williams 清单 5.13 简化）**
 
 ```cpp
-#include <atomic>
-#include <cassert>
-#include <thread>
+bool x = false;                 // 普通的非原子变量！
+std::atomic<bool> y(false);     // 原子标志（本身必须原子，否则 y 构成数据竞争）
 
-bool x = false;                                               // x 是普通的非原子变量！
-std::atomic<bool> y;
-std::atomic<int> z;
-
-void write_x_then_y()
-{
-    x = true;                                                 // 1：在 release 栅栏前写非原子 x
-    std::atomic_thread_fence(std::memory_order_release);      // 2：释放栅栏
-    y.store(true, std::memory_order_relaxed);                 // 3：在栅栏后原子写 y
-}
-
-void read_y_then_x()
-{
-    while (!y.load(std::memory_order_relaxed));               // 4：在栅栏前原子读 y
-    std::atomic_thread_fence(std::memory_order_acquire);      // 5：获取栅栏
-    if (x)                                                    // 6：在栅栏后安全读非原子 x
-        ++z;
-}
-
-int main()
-{
-    x = false;
-    y = false;
-    z = 0;
-    std::thread a(write_x_then_y);
-    std::thread b(read_y_then_x);
-    a.join();
-    b.join();
-    assert(z.load() != 0);                                    // 7：绝不会触发
-}
+// 线程 A（写）                                      // 线程 B（读）
+x = true;                                           while (!y.load(std::memory_order_relaxed));
+std::atomic_thread_fence(std::memory_order_release); std::atomic_thread_fence(std::memory_order_acquire);
+y.store(true, std::memory_order_relaxed);           assert(x == true);  // ✅ 必为 true，无数据竞争
 ```
 
-- `y` 必须是原子变量（否则（3）和（4）在 `y` 上构成数据竞争）；但一旦（4）读到了（3）写入的 `true`，栅栏（2）就与栅栏（5）同步，从而 `(1) 写 x` happens-before `(6) 读 x`，普通变量 `x` 既无数据竞争，又必然读到 `true`。
-- **反例（栅栏放错位置，Williams PDF 150 页）**：如果把 `atomic_thread_fence(release)` 放在 `x = true` 和 `y.store(true, relaxed)` 的**前面**，栅栏没有夹在 `x` 和 `y` 之间，就无法阻止两者重排，断言可能触发甚至产生数据竞争。
+```mermaid
+flowchart LR
+    subgraph TA["线程 A（写）"]
+        A1["写普通变量 x = true"] --> A2["release 栅栏"] --> A3["y.store(true, relaxed)"]
+    end
+    subgraph TB["线程 B（读）"]
+        B1["while 读到 y == true (relaxed)"] --> B2["acquire 栅栏"] --> B3["读普通变量 x 必为 true"]
+    end
 
-**示例 2：回收 17.5 的自旋锁——`acquire` 与 `release` 如何保护临界区（Williams 清单 5.1 & §5.3.6）**
+    A3 -.->|"读到写入值触发配对"| B1
+    A2 ==>|"两道栅栏同步"| B2
+```
+
+**示例 2：回收 17.5 自旋锁——`lock=acquire`、`unlock=release`（Williams 清单 5.1）**
 
 ```cpp
-class spinlock_mutex
-{
-    std::atomic_flag flag;
-public:
-    spinlock_mutex() : flag(ATOMIC_FLAG_INIT) {}
-    void lock()
-    {
-        while (flag.test_and_set(std::memory_order_acquire)); // 获取：临界区读写不能提前到锁前
-    }
-    void unlock()
-    {
-        flag.clear(std::memory_order_release);                // 释放：临界区修改不能推迟到锁后
-    }
-};
+void lock()   { while (flag.test_and_set(std::memory_order_acquire)); } // 临界区读写不许提前
+void unlock() { flag.clear(std::memory_order_release); }                // 临界区修改不许推迟
 ```
 
-- 线程 1 临界区修改数据 —序前→ `flag.clear(release)` ==同步==> 线程 2 拿到 `false` 退出 `flag.test_and_set(acquire)` —序前→ 线程 2 读写临界区数据。这就是一把锁不需要 `seq_cst` 也能保证临界区数据安全的根本原因。
+- 线程 1 临界区修改 → `unlock(release)` ==同步==> 线程 2 `lock(acquire)` → 线程 2 读写临界区，普通变量全部安全。
 
 **注意点**
 
-> ⚠️ 栅栏必须成对（或与带同步标记的原子操作配对）且夹在“被保护的数据操作”与“充当信号的原子操作”之间；单边放一个栅栏建立不了跨线程同步。
+> ⚠️ 栅栏必须成对（或与带同步序的原子操作配对）且**夹在中间**；单边放一个栅栏，或者放在所有读写最前面，都建立不了跨线程同步。
 
-> 🔄 对比栅栏与带序原子操作：在“大概率不走同步分支、只有少数时候才需要同步”的代码里（例如只有读到特定标志后才执行一次 `acquire` 栅栏），栅栏可以避免每次循环都承担同步代价。
+> 💡 读循环里高频空转、只有跳出时才需要同步的场景，用 `relaxed` 循环 + 一次 `acquire` 栅栏比每次循环都 `acquire` 更省开销。
 
 ---
 
