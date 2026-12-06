@@ -709,7 +709,7 @@ flowchart LR
 
 - **一句话结论**：**不需要升级成 `acq_rel`！** 消费者只写 `acquire` 就够了，后抢到的人依然安全。
 - **原因——释放序列（release sequence）**：
-  - 当线程 A 用 `release`（或 `acq_rel`/`seq_cst`）写下 `2` 开了头，后面由**任意线程的原子读-改-写（RMW，如 `fetch_sub`、`CAS`）**接力改出来的 **`2 → 1 → 0`**（哪怕这些 RMW 自己不带 `release`），全部算同一次 `release` 的延续。
+  - 当线程 A 用 `release`（或 `acq_rel`/`seq_cst`）写下 `2` 开了头，后面由 **任意线程的原子读-改-写（RMW，如 `fetch_sub`、`CAS`）** 接力改出来的 **`2 → 1 → 0`**（哪怕这些 RMW 自己不带 `release`），全部算同一次 `release` 的延续。
   - 只要某线程用 `acquire` 读到这条链上的**任意一个值**（比如 `1`），就**直接与最初的 A 同步**（绕过 B，直接认 A 的账）。
 - **和知识点 8（必须用 `acq_rel`）的边界**：
 
