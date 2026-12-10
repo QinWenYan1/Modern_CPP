@@ -1,6 +1,6 @@
 # 第 17 章逐知识点来源对照
 
-核对日期为 2026-12-02。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 56 项对应当前工作区的 17.1–17.6。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
+核对日期为 2026-12-11。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 67 项对应当前工作区的 17.1–17.7。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
 
 ## 材料与读法
 
@@ -106,6 +106,25 @@
 | [10. 释放序列让多个消费者的读-改-写共享同一次 release 发布](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id10) | Williams §5.3.4，146–148 页（清单 5.11、图 5.7）。 | 依据清单 5.11 简化为 3 线程极简示例（`data` + `count`），补 Mermaid 图与 `acquire` vs `acq_rel` 对比表。 |
 | [11. 内存栅栏把同步点放在栅栏处，原子操作与栅栏都能安全发布非原子数据](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id11) | Williams §5.3.5–5.3.6，149–152 页（清单 5.12、150 页反例、清单 5.13、152 页自旋锁同步原理）；§5.2.2 清单 5.1，116 页。 | 由清单 5.13 去掉 `main` 样板简化为核心双线程对比并配 Mermaid 图；提取清单 5.1 `lock`/`unlock` 两行核心代码回扣 17.5 知识点 3。 |
 | [12. 概念辨析：四种一致性模型与 C++ 内存序不是一回事](../../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md#id12) | 旧 17.3 知识点 5、10；两份指定 PDF 未使用。 | 概念沿用[旧 17.3 ⑤][o3_5]的四种一致性模型及[旧 17.3 ⑩][o3_10]的工程对应关系，补充对照表与概念分界（Agent 整理）。 |
+
+<a id="s17-7"></a>
+## 17.7 并发数据结构：从加锁到无锁
+
+2026-12-07 草稿在会话交付，2026-12-11 获用户批准写入正式文件 `note_17_7_concurrent_data_structures_from_locks_to_lock_free.md`（11 点，待用户阅读确认）。全部依据为从 Williams PDF 第 6、7 章实际提取的正文；Meyers 与三篇旧笔记 **本篇未使用**。细粒度队列、手递手链表、无锁栈与版本号结构核心片段已补足外壳并以 Apple Clang 16、C++11 编译运行通过。
+
+| 当前知识点 | 可复核的资料正文（PDF 页） | 例子与简化说明 |
+|---|---|---|
+| [1. 并发数据结构设计的两大目标：既要线程安全，又要尽量减少串行化](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id1) | Williams §6.1–6.1.1，153–155 页（安全底线与最小化序列化四问）；§6.2.1–6.2.2，155–161 页仅回链。 | 对照表回链 17.2 知识点 4、17.3 知识点 6。 |
+| [2. 细粒度锁队列用虚拟节点分离头尾，让入队和出队真正并发](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2) | Williams §6.2.3，161–168 页（图 6.1、清单 6.4–6.6）。 | 由清单 6.6 提取 `push`/`pop_head` 核心片段并配 Mermaid 分离图；后台补足外壳实测通过。 |
+| [3. 查询表靠哈希分桶加读写锁扩容并发，链表靠手递手加锁按节点并发](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id3) | Williams §6.3.1–6.3.2，176–185 页（清单 6.11、6.13）。 | 三结构对照表据 177–178 页整理；由清单 6.13 提取 `for_each` 核心手递手循环并配 Mermaid 图，后台实测通过。 |
+| [4. 阻塞、非阻塞有锁、无锁与无等待：分清不同进度保证的强弱](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id4) | Williams §7.1–7.1.3，186–188 页（清单 7.1 自旋锁）。 | 四档对比表据 186–188 页整理；摘清单 7.1 `lock`/`unlock` 两行回扣 17.5 知识点 3。 |
+| [5. 无锁结构的利与弊：容忍线程挂起、无死锁，但实现复杂且吞吐未必更高](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id5) | Williams §7.1.4，188–189 页（并发最大化、鲁棒性、活锁、原子开销与缓存乒乓、平台 `is_lock_free`）。 | 利弊对比表与选型速查为正文提炼整理。 |
+| [6. 无锁栈靠 CAS 循环原子更新栈顶，用 shared\_ptr 避开出栈拷贝异常](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id6) | Williams §7.2.1，189–192 页（清单 7.2–7.3）。 | 由清单 7.3 精简类外壳保留 `node`/`push`/`pop` 核心片段；后台补足清理外壳实测通过。 |
+| [7. 无锁结构最大的拦路虎：出栈节点不能直接 delete，否则触发悬空指针](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id7) | Williams §7.2.2，193–197 页（清单 7.4–7.5、图 7.1）。 | 悬空指针竞态 Mermaid 图据 191、193 页整理；延迟回收代码由清单 7.4–7.5 提炼核心分支。 |
+| [8. 风险指针让线程访问节点前先占座，没人指着时再安全删除](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id8) | Williams §7.2.3，197–199 页（清单 7.6 风险指针 `pop` 与二次核对循环）。 | 由清单 7.6 精简核心占座与回收代码并配 Mermaid 流程图。 |
+| [9. 引用计数回收不能盲信 shared\_ptr，手写需拆成外部计数和内部计数](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id9) | Williams §7.2.4，205–210 页（清单 7.9–7.11）。 | 由清单 7.10–7.11 提炼 `counted_node_ptr`/`node` 结构与 Mermaid 流程，说明对平台 DWCAS 的依赖。 |
+| [10. 无锁内存序优化铁律：先用 seq\_cst 写对，再按依赖放宽并借力释放序列](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id10) | Williams §7.2.5，210–212 页（清单 7.12）；§7.3.1，227–228 页。 | 摘取 211 页 `push` 与 `increase_head_count` 两段 CAS 内存序对比，回链 17.6 知识点 10 释放序列。 |
+| [11. 无锁最后两大关卡：用版本号防 ABA，用线程互助消灭忙等待](../../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id11) | Williams §7.2.6，223–226 页（清单 7.20–7.21 线程互助）；§7.3.3–7.3.4，228–229 页（ABA 问题与版本号、识别忙等待与互助）。 | ABA 流程配 Mermaid 图；`TaggedPtr` 版本号结构为自拟示意，后台以 C++11 编译验证通过（本机 `is_lock_free() == true`）。 |
 
 <a id="optional-gap"></a>
 ## 待补证的位置
