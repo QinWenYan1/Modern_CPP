@@ -106,6 +106,22 @@ std::unique_ptr<node> pop_head() {
     return old_head;
 }
 ```
+- `push` 这 3 帧变化：
+
+    ```text
+    执行前：    [老尾]          [新尾]
+                ▲
+                tail
+
+    第 97 行：  [老尾] ──next──► [新尾]    （先连线）
+                ▲
+                tail
+
+    第 98 行：  [老尾] ──next──► [新尾]    （再把 tail 挪过去）
+                                ▲
+                                tail
+    ```
+- 它们都指向 `[新尾]`，但一个是 **`[老尾]` 的 `next`**，一个是 **`tail` 自己**。
 
 **注意点**
 
