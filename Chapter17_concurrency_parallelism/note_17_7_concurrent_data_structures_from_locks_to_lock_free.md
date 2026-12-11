@@ -106,7 +106,7 @@ std::unique_ptr<node> pop_head() {
     return old_head;
 }
 ```
-- `push` 这 3 帧变化：
+- `push()` 这 3 帧变化：
 
     ```text
     执行前：    [老尾]          [新尾]
@@ -121,7 +121,33 @@ std::unique_ptr<node> pop_head() {
                                 ▲
                                 tail
     ```
-- 它们都指向 `[新尾]`，但一个是 **`[老尾]` 的 `next`**，一个是 **`tail` 自己**。
+    - 它们都指向 `[新尾]`，但一个是 **`[老尾]` 的 `next`**，一个是 **`tail` 自己**。
+- `pop_head()` 的 3 帧变化：
+
+    ```text
+    执行前：   head ──► [老头 A] ──next──► [新头 B] ──next──► [虚拟尾]
+                                                                ▲
+                                                            tail
+
+    第 104 行：old_head = std::move(head)      （把 A 移交给 old_head，head 暂时为空）
+            old_head ──► [老头 A] ──next──► [新头 B] ──next──► [虚拟尾]
+
+    第 105 行：head = std::move(old_head->next)（把 B 移交给 head，断开 A 和 B）
+            old_head ──► [老头 A]     head ──► [新头 B] ──next──► [虚拟尾]
+    ```
+
+    - 最后返回 `old_head`；调用方取出 `old_head->data` 后，`old_head` 离开作用域自动 `delete [老头 A]`。
+
+---
+
+### 2. 为什么节点用 `unique_ptr` 不用 `shared_ptr`？
+
+**你的直觉完全对：**
+- **语义更安全**：单链表里每个节点只该有**唯一一个主人**（`head` 或上一个节点的 `next`），`unique_ptr` 强制独占，防止误被多处共享。
+- **零性能开销**：`shared_ptr` 也能跑，但会多出**引用计数控制块**和**原子增减开销**；`unique_ptr` 和裸指针一样轻。
+- （对比：节点里的 **`data`** 才用 `shared_ptr<T>`，是为了把数据安全返回给外部调用者、避免拷贝 `T` 抛异常。）
+
+需要我把 `push` 和 `pop_head` 这两套 3 帧图也补进 [note_17_7_concurrent_data_structures_from_locks_to_lock_free.md](file:///Users/qinwenyan/Desktop/cpp/Primer_CPP/Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2) 的知识点 2 里吗？
 
 **注意点**
 
