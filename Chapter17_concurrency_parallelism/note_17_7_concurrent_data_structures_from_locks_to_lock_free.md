@@ -275,8 +275,14 @@ void unlock() { flag.clear(std::memory_order_release); }
 
 - **一句话结论**：用 **`std::atomic<node*> head`** 存栈顶，入栈和出栈都靠 **`compare_exchange_weak` 循环**抢栈顶；节点里用 **`std::shared_ptr<T>`** 存数据，把可能抛异常的拷贝搬到 `push` 阶段，确保 `pop` 绝不丢数据。
 - **为什么 `push` 和 `pop` 都要放进 CAS 循环？**
-  - **入栈 3 步**：① 在堆上建好新节点 `new_node`；② 让 `new_node->next = head.load()`；③ CAS 把 `head` 从 `new_node->next` 换成 `new_node`。如果中途别人改了 `head`，CAS 失败并**自动把最新 `head` 写回 `new_node->next`**，下一轮直接重试！
-  - **出栈 3 步**：① 读 `old_head = head.load()`；② 先判 `old_head != nullptr`（防空栈解引用崩溃）；③ CAS 把 `head` 从 `old_head` 换成 `old_head->next`。成功的那唯一一个线程独占该节点！
+  - **入栈 3 步**：
+    - ① 在堆上建好新节点 `new_node`；
+    - ② 让 `new_node->next = head.load()`；
+    - ③ CAS 把 `head` 从 `new_node->next` 换成 `new_node`。如果中途别人改了 `head`，CAS 失败并**自动把最新 `head` 写回 `new_node->next`**，下一轮直接重试！
+  - **出栈 3 步**：
+    - ① 读 `old_head = head.load()`；
+    - ② 先判 `old_head != nullptr`（防空栈解引用崩溃）；
+    - ③ CAS 把 `head` 从 `old_head` 换成 `old_head->next`。成功的那唯一一个线程独占该节点！
 - **为什么节点里存 `std::shared_ptr<T>` 而不是直接存 `T`？**
   - 如果 `pop()` 在移走节点后再按值返回 `T`（或拷贝给引用参数），一旦拷贝构造抛异常，节点已经从栈里摘下来了，数据永久丢失！
   - 改为在 `push()` 构造节点时就用 `std::make_shared<T>(data)` 分配好，则 `pop()` 返回 `std::shared_ptr<T>` 绝不抛异常（空栈还能直接返回空指针）。
