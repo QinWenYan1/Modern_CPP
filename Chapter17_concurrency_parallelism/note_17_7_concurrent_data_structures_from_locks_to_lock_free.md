@@ -399,27 +399,30 @@ if (threads_in_pop == 1) {            // 只有自己在 pop 时尝试回收
 
 **理论**
 
-- **一句话结论**：**风险指针（Hazard Pointer）** = 每个线程一块公共“告示牌”。
-  - 访问节点前：把节点地址写进自己的牌子（**举手占座**）。
-  - 准备删除前：扫一遍所有人的牌子——**没人指着就删，有人指着就先存着**。
-- **核心细节：为什么举完牌必须再读一次 `head`？**
-  - 风险缝隙：你刚读到 `old_head = A`，**还没来得及写进牌子**，别人就把 `A` 删了。
-  - 破解法（二次核对）：写完牌子立刻重读一次 `head`：
-    - ✅ `head` 没变 → 举牌时 `A` 还在栈顶，后面读 `A->next` 安全。
-    - ❌ `head` 变了 → `A` 可能被摘走了，拿新 `head` 重来。
+- **一句话结论**：**风险指针（Hazard Pointer）** = 给每个线程发一块公共可见、**可擦写的白板**（`std::atomic<void*>`）。
+  - 访问节点前：把节点地址写到自己白板上（**占座：“我在看它，别删”**）。
+  - 用完节点后：往白板写 `nullptr`（**擦成空白：“我不看了”**）。
+  - 删除节点前：扫一遍**所有线程**的白板——没人写着它就删，还有人写着就先挂待删表。
+- **为什么只检查当前栈顶不够，必须扫所有线程的白板？**
+  - 因为“栈顶”一直在变：线程 1 刚读到老栈顶 `A` 就被暂停，线程 2 弹走 `A` 后栈顶成了 `B`——此时不同线程手里捏着不同时刻的旧栈顶，必须扫全体白板才知道 `A` 还有没有人在看。
+- **为什么写完白板必须再读一次 `head` 核对？**
+  - 风险缝隙：你刚读到 `old_head = A`，**还没来得及写上白板**，别人就已经把 `A` 摘走并 `delete` 了。
+  - 破解法（二次核对）：写完白板立刻重读一次 `head`：
+    - ✅ `head` 没变 → 证明写好白板那一刻 `A` 还在栈顶、肯定没被删；之后别人就算来摘它，也会扫到你的白板而不敢 `delete`，下面读 `A->next` 安全。
+    - ❌ `head` 变了 → 说明 `A` 可能已被摘走，立刻换新 `head` 重来。
 - **优缺点**：
-  - ✅ 内存有上界：每个线程只占 1~2 个牌子，高负荷也不会无限泄漏。
-  - ❌ 有扫描开销：每次 `pop` 要写原子牌子，删前还要扫一遍全体牌子。
+  - ✅ 内存有上界：每个线程只占 1~2 块白板，高负荷也不会无限泄漏。
+  - ❌ 有扫描开销：每次 `pop` 要写原子白板，删前还要遍历全体白板。
 
 **示例/实践**
 
 ```mermaid
 flowchart LR
-    S1["1. 读 old_head = head"] --> S2["2. 写牌子 hp = old_head"]
+    S1["1. 读 old_head = head"] --> S2["2. 写白板 hp = old_head"]
     S2 --> S3["3. 重读 head 核对"]
     S3 -->|"变了：重来"| S2
-    S3 -->|"没变：安全"| S4["4. CAS 摘节点，清空 hp"]
-    S4 --> S5["5. 扫全部 hp：无人指着就 delete"]
+    S3 -->|"没变：安全"| S4["4. CAS 摘节点，擦空白板 hp = nullptr"]
+    S4 --> S5["5. 扫全体白板：无人写着它就 delete"]
 ```
 
 二次核对的最核心 4 行（Williams 清单 7.6 精简）：
@@ -427,17 +430,19 @@ flowchart LR
 ```cpp
 do {
     temp = old_head;
-    hp.store(old_head);      // 先举牌占座
+    hp.store(old_head);      // 往白板写上地址，声明正在看它
     old_head = head.load();  // 再核对 head 变没变
 } while (old_head != temp);  // 变了就重来
 ```
 
-- 核对通过后，才敢安全执行 `head.compare_exchange_strong(old_head, old_head->next)`。
-- 摘下节点后立刻 `hp.store(nullptr)` 放下牌子；接着扫全体 `hp`，没人指着就 `delete`，有人指着就先挂待删表。
+- **`hp` 是什么**：当前线程专属的 `std::atomic<void*>` 白板（白板本身一直存在，不会被删）。
+- **核对通过后**：才能安全执行 `head.compare_exchange_strong(old_head, old_head->next)` 摘下节点。
+- **摘完为什么立刻 `hp.store(nullptr)`**：把白板上写的地址**擦成空白**——节点已归自己独享，别人碰不到了；如果不擦空，下一步扫全体白板时会**扫到自己还写着它**，误以为有人在看导致删不掉。
+- **最后清理**：扫一遍所有线程的 `hp`，没人写着 `old_head` 就当场 `delete`，还有人写着就先挂待删表。
 
 **注意点**
 
-> 💡 外层摘节点的 CAS 用 `strong` 不用 `weak`：因为每次失败都要重做一遍“举牌 + 核对”，用 `strong` 可避免伪失败白跑一轮（呼应 17.5 [知识点6](./note_17_5_atomic_types_and_operations.md#id6)）。
+> 💡 外层摘节点的 CAS 用 `strong` 不用 `weak`：因为每次失败都要重做一遍“写白板 + 核对”，用 `strong` 可避免伪失败白跑一轮（呼应 17.5 [知识点6](./note_17_5_atomic_types_and_operations.md#id6)）。
 
 ---
 
@@ -448,43 +453,51 @@ do {
 
 **理论**
 
-- **一句话结论**：`std::shared_ptr` 的原子操作在很多平台**底层带锁**；而手写无锁引用计数时，因**不能在加计数前解引用节点**，必须拆成**外部 + 内部**两个计数。
-- **为什么不能直接信 `std::shared_ptr<node>`？**
-  - C++ 标准不保证 `std::atomic_load` / `atomic_compare_exchange_*` 对 `shared_ptr` 真无锁。
-  - 必须先查 `std::atomic_is_lock_free(&head)`：返回 `false` 就说明底层还是锁。
-- **手写为什么必须拆成两个计数？**
-  - **单计数死结**：如果计数只放在节点里面（`p->ref++`），你刚读到 `p` 还没来得及 `++`，别人就 `delete p` 了 → 直接崩溃。
-  - **拆成两份怎么解（总引用数 = 外部 + 内部）**：
-    - **外部计数（`external_count`）**：和指针打包放进 `head` 里。线程一进来先 CAS 改 `head` 把外部计数 `+1`——**完全不碰节点内存**就能先占座！
-    - **内部计数（`internal_count`）**：放在 `node` 里。线程用完离开时把内部计数 `-1`；摘走节点的线程把剩余外部计数汇入内部计数。
-    - **谁把总计数减到 0，谁就 `delete`**。
+- **一句话结论**：`std::shared_ptr` 的原子操作在很多平台底层带锁，会让你白白付出无锁复杂度却拿不到无锁好处；而自己手造真无锁引用计数时，因**进门不敢碰节点、出门找不到 `head` 旧格**，被迫拆成**外部 + 内部**两个计数。
+- **为什么不能直接用 `std::shared_ptr<node>`？**
+  - 用 `std::atomic_load(&head)` 等自由函数配合 `shared_ptr`，确实能一步安全拿指针并 `+1`、彻底避开悬空指针。
+  - 但 C++ 标准**不保证它无锁**，必须先查 `std::atomic_is_lock_free(&head)`。
+  - **如果返回 `false` 会怎样？** 说明底层偷偷用了互斥锁（常是全局锁池）：无锁的好处（容忍挂起、免锁竞争）一个没捞着，开销甚至不如直接用一把普通 `std::mutex` 包 `std::stack`——白折腾！
+  - **结论**：不追求真无锁就老实用互斥锁；想要真无锁，才被迫自己手造一个无锁版引用计数。
+- **手写为什么必须拆成“外部 + 内部”两个计数？（两头堵死）**
+  - **为什么不能只在每个节点里放 1 个计数（只要内部计数）？**
+    - 线程刚读到 `p = head`，**还没来得及执行 `p->counter++`**，别人就把 `p` `delete` 掉了。
+    - 加 `if (p != nullptr)` 也没用：`delete` 不会把别人手里的局部指针变成 `nullptr`（它里面仍是旧地址），一写 `p->counter++` 照样踩悬空指针崩溃。
+    - → 所以**进门 `+1` 必须在不解引用节点的地方完成**：把**外部计数**和指针打包放进全局 `head` 里。
+  - **那有了外部计数，为什么还要内部计数？**
+    - 全局 `head` 只有一个格子；一旦线程 1 通过 CAS 把 `A` 摘走，`head` 立刻被**覆盖**成新栈顶 `{B, ...}`，`A` 原来的外部计数格就没了！
+    - 此时手里还握着 `A` 的线程 2、3 看完想 `-1` 退出，已经找不到 `A` 的外部计数格，只能改 `A` 自己肚子里的**内部计数**。
+  - **两头配合闭环（总引用数 = 外部 + 内部）**：
+    - **进门**：CAS 给 `head` 里的 `external_count +1`（不碰节点内存，安全）。
+    - **摘走节点**：唯一成功摘走 `A` 的线程，把当时 `A` 剩下的外部计数一次性结转进 `A->internal_count`。
+    - **出门**：其余握着 `A` 的线程用完后给 `A->internal_count -1`；**谁把总计数减到 0，谁负责 `delete`**。
 
 **示例/实践**
 
 ```cpp
 struct counted_node_ptr {
-    int external_count;              // 放进 head：不解引用就能 +1 占座
+    int external_count;              // 放进 head：进门时不碰节点内存就能 +1
     node* ptr;
 };
 struct node {
     std::shared_ptr<T> data;
-    std::atomic<int> internal_count; // 放节点里：用完减 1，归零就删
+    std::atomic<int> internal_count; // 放节点里：摘离 head 后，出门时在这儿 -1
     counted_node_ptr next;
 };
-std::atomic<counted_node_ptr> head;
+std::atomic<counted_node_ptr> head;  // 全局唯一格子，存当前栈顶指针 + 外部计数
 ```
 
 ```mermaid
 flowchart LR
-    A["1. CAS 给 head.external_count +1"] --> B["2. 安全读 ptr->next"]
-    B --> C["3. CAS 摘下节点"]
-    C -->|"成功"| D["把外部计数汇入内部，归零就 delete"]
-    C -->|"失败"| E["internal_count -1，归零就 delete，重试"]
+    A["1. 进门：CAS 给 head.external_count +1 (不碰节点)"] --> B["2. 安全读 ptr->next"]
+    B --> C["3. CAS 摘下节点 (head 换成新栈顶)"]
+    C -->|"成功"| D["把外部计数结转进 internal_count，归零就 delete"]
+    C -->|"失败"| E["找不着外部格了，改 internal_count -1，归零就 delete，重试"]
 ```
 
 **注意点**
 
-> ⚠️ 指针和外部计数打包成 `std::atomic<counted_node_ptr>`，通常需要 CPU 支持**双字 CAS（DWCAS，如 128 位 CAS）** 才真无锁；否则 `head.is_lock_free()` 仍为 `false`。
+> ⚠️ 把指针和外部计数打包成 `std::atomic<counted_node_ptr>`，通常需要 CPU 支持**双字 CAS（DWCAS，如 128 位 CAS）** 才能真正无锁；若平台不支持，`head.is_lock_free()` 仍为 `false`（同样会退化回底层锁，失去手写无锁的意义）。
 
 ---
 
@@ -500,13 +513,13 @@ flowchart LR
 
 | 操作 | 内存序 | 一句话原因 |
 |---|---|---|
-| `push` 读初值 `head.load()` | `relaxed` | 只填个初始值，后面还要 CAS 校验 |
-| `push` 的 CAS | 成功 `release` / 失败 `relaxed` | 成功时要让新节点数据对 `pop` 可见；失败啥也没改 |
-| `pop` 占座的 CAS | 成功 `acquire` / 失败 `relaxed` | 成功后马上要读节点数据，需与 `push` 同步 |
-| `delete` 前同步 | 摘节点写 `release` / 删前读 `acquire` | 确保数据取完（`swap`）发生在 `delete` 之前 |
+| `push` 读初值 `head.load()` | `relaxed` | 只填个初始值，后面还要 CAS 校验，读到旧值重来就行 |
+| `push` 的 CAS | 成功 `release` / 失败 `relaxed` | 成功时要让新节点数据对 `pop` 可见；失败啥也没改，无需同步 |
+| `pop` 占座的 CAS | 成功 `acquire` / 失败 `relaxed` | 成功后马上要读节点数据，必须接住 `push` 的 `release` |
+| `delete` 前同步 | 摘节点写 `release` / 删前读 `acquire` | 确保数据已取走（`swap`）才轮到另一个线程 `delete`，防边取边删崩溃 |
 
 - **多次修改 `head` 为什么同步不断？**
-  - 靠 17.6 [知识点10](./note_17_6_memory_model_and_memory_ordering.md#id10) 的**释放序列（release sequence）**：中间穿插的都是原子 CAS（读-改-写），不会打断 `push` 到 `pop` 的同步链。
+  - 靠 17.6 [知识点10](./note_17_6_memory_model_and_memory_ordering.md#id10) 的**释放序列（release sequence）**：中间穿插的都是原子 CAS（读-改-写），不会打断 `push` 到 `pop` 的同步链，所以后面进来的 `pop` 依然能安全看到新节点的 `data`。
 
 **示例/实践**
 
@@ -520,6 +533,8 @@ while (!head.compare_exchange_weak(new_node.ptr->next, new_node,
 while (!head.compare_exchange_strong(old_counter, new_counter,
     std::memory_order_acquire, std::memory_order_relaxed));
 ```
+
+- **`old_counter` / `new_counter` 是什么**：知识点 9 里的 `counted_node_ptr`（指针 + 外部计数）；`pop` 这里用 `acquire` 成功占座后，就能安全解引用读取 `push` 用 `release` 写好的 `data` 和 `next`。
 
 **注意点**
 
@@ -543,7 +558,7 @@ while (!head.compare_exchange_strong(old_counter, new_counter,
   - **怎么解**：把指针和递增版本号打包成 `{ptr, tag}` 一起 CAS——哪怕地址又变回 `A`，`{A, 3} != {A, 1}`，CAS 立刻识破重试。
 - **关卡 2：消灭忙等待 → 线程互助（Williams §7.2.6、§7.3.4）**
   - **问题**：多生产者无锁队列 `push` 分两步（① 写数据 ② 把 `tail` 往后挪）。若线程 1 刚做完 ① 就挂起，线程 2 只能干等——**一等就退化成锁了，不再是无锁**。
-  - **解法（helping）**：线程 2 看到线程 1 卡在半路，**顺手帮它把 `tail` 往后推一步**，再干自己的活。就算线程 1 一直挂起，队列照样往前走。
+  - **解法（helping）**：线程 2 看到线程 1 卡在半路，**顺手帮它把 `tail` 往后推一步**，再干自己的活；等线程 1 以后醒来发现 `tail` 已被推过，直接收尾退出即可。这样就算线程 1 一直挂起，队列照样无锁推进。
 
 **示例/实践**
 
@@ -569,6 +584,8 @@ struct TaggedPtr {
 };
 std::atomic<TaggedPtr> head;
 ```
+
+- 和知识点 9 一样，把指针和版本号打包成 `std::atomic<TaggedPtr>`，通常也需要 CPU 支持双字 CAS（DWCAS）才能保证真正无锁。
 
 **注意点**
 
