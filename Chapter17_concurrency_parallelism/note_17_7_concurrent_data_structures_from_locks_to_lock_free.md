@@ -366,14 +366,19 @@ flowchart LR
 
 ```cpp
 ++threads_in_pop;                     // 进入 pop 先登记人数
-// ... CAS 摘下 old_head 并 res.swap(old_head->data) ...
+node* old_head = head.load();
+while (old_head && !head.compare_exchange_weak(old_head, old_head->next));
+std::shared_ptr<T> res;
+if (old_head) res.swap(old_head->data); // 阶段①：CAS 摘下节点并取走数据
+
+// 阶段②：尝试回收 old_head 外壳（删不掉就挂待删表，随后直接返回 res）
 if (threads_in_pop == 1) {            // 只有自己在 pop 时尝试回收
     node* nodes = to_be_deleted.exchange(nullptr);
     if (!--threads_in_pop) delete_nodes(nodes); // 确认减完归 0 才真删
     else if (nodes) chain_pending_nodes(nodes); // 中途来了新人，挂回去
     delete old_head;
 } else {
-    chain_pending_node(old_head);     // 还有别人在 pop，先挂待删链表
+    if (old_head) chain_pending_node(old_head); // 还有别人在 pop，先挂待删链表
     --threads_in_pop;
 }
 ```
