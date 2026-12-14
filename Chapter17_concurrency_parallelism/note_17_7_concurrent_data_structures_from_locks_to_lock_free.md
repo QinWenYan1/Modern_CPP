@@ -516,12 +516,12 @@ flowchart LR
 - **一句话结论**：**永远先用 `seq_cst` 写对跑通**；确认有瓶颈后，只给“发布/读取节点数据”的配对边留 `release` / `acquire`，其余降为 `relaxed`。
 - **无锁栈里每步该用什么序（Williams §7.2.5）**：
 
-| 操作 | 内存序 | 一句话原因 |
-|---|---|---|
-| `push` 读初值 `head.load()` | `relaxed` | 只填个初始值，后面还要 CAS 校验，读到旧值重来就行 |
-| `push` 的 CAS | 成功 `release` / 失败 `relaxed` | 成功时要让新节点数据对 `pop` 可见；失败啥也没改，无需同步 |
-| `pop` 占座的 CAS | 成功 `acquire` / 失败 `relaxed` | 成功后马上要读节点数据，必须接住 `push` 的 `release` |
-| `delete` 前同步 | 摘节点写 `release` / 删前读 `acquire` | 确保数据已取走（`swap`）才轮到另一个线程 `delete`，防边取边删崩溃 |
+    | 操作 | 内存序 | 一句话原因 |
+    |---|---|---|
+    | `push` 读初值 `head.load()` | `relaxed` | 只填个初始值，后面还要 CAS 校验，读到旧值重来就行 |
+    | `push` 的 CAS | 成功 `release` / 失败 `relaxed` | 成功时要让新节点数据对 `pop` 可见；失败啥也没改，无需同步 |
+    | `pop` 占座的 CAS | 成功 `acquire` / 失败 `relaxed` | 成功后马上要读节点数据，必须接住 `push` 的 `release` |
+    | `delete` 前同步 | 摘节点写 `release` / 删前读 `acquire` | 确保数据已取走（`swap`）才轮到另一个线程 `delete`，防边取边删崩溃 |
 
 - **多次修改 `head` 为什么同步不断？**
   - 靠 17.6 [知识点10](./note_17_6_memory_model_and_memory_ordering.md#id10) 的**释放序列（release sequence）**：中间穿插的都是原子 CAS（读-改-写），不会打断 `push` 到 `pop` 的同步链，所以后面进来的 `pop` 依然能安全看到新节点的 `data`。
