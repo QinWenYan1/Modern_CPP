@@ -544,7 +544,12 @@ while (!head.compare_exchange_strong(old_counter, new_counter,
     std::memory_order_acquire, std::memory_order_relaxed));
 ```
 
-- **`old_counter` / `new_counter` 是什么**：知识点 9 里的 `counted_node_ptr`（指针 + 外部计数）；`pop` 这里用 `acquire` 成功占座后，就能安全解引用读取 `push` 用 `release` 写好的 `data` 和 `next`。
+- **`old_counter` / `new_counter` 装的是什么**（都是知识点 9 的 `counted_node_ptr`）：
+  - `old_counter` = `{ptr, 外部计数}`
+  - `new_counter` = `{ptr, 外部计数 + 1}`（指针不变，只把计数 `+1` 进门占座）
+- **为什么这里配 `release` 和 `acquire`（交接棒）**：
+  - `push` 填好新节点的 `data`/`next` 后用 `release` 挂到 `head` 上（交棒）。
+  - `pop` 占座 CAS 成功时用 `acquire`（接棒），保证紧接着去读 `ptr->data` 和 `ptr->next` 时，看到的肯定是写完整的最新数据。
 
 **注意点**
 
