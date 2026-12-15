@@ -540,7 +540,7 @@ while (!head.compare_exchange_weak(new_node.ptr->next, new_node,
     std::memory_order_release, std::memory_order_relaxed));
 
 // pop 占座：成功用 acquire 接住节点，失败用 relaxed 重试
-while (!head.compare_exchange_strong(old_counter, new_counter,
+while (!head.compare_exchange_strong (old_counter, new_counter,
     std::memory_order_acquire, std::memory_order_relaxed));
 ```
 
@@ -564,7 +564,9 @@ while (!head.compare_exchange_strong(old_counter, new_counter,
 
 **理论**
 
-- **一句话结论**：**ABA** 用“指针 + 递增版本号”打包 CAS 破；**忙等待**靠让后来的线程**帮卡住的线程把活干完（helping）**破。
+- **核心结论**：
+  - **防 ABA 问题**：栈顶节点被删后，新节点恰好复用同一地址 `A`，会骗过 CAS 让它以为“栈没变过” → 给指针绑一个**每次递增的版本号**一起比对，版本号不对立刻识破。
+  - **消灭忙等待**：线程 1 往队列插数据时干到一半被暂停，线程 2 若只能原地干等，就退化成了锁 → 让线程 2 **顺手帮线程 1 把后半步干完（helping）**，再干自己的活，彻底不用等。
 - **关卡 1：ABA 问题（Williams §7.3.3）**
   - **怎么发生的（3 步）**：
     1. 线程 1 看到栈顶是 `A`（下一个是 `B`），随后被暂停。
