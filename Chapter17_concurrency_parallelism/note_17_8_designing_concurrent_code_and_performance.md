@@ -104,6 +104,7 @@ unsigned long const num_threads =
 - **`length` 是什么**：待处理数据的**总元素个数**（通常由 `std::distance(first, last)` 算出，前提已排除 `length == 0` 的空区间）。
 - **`max_threads` 在防什么**：`(length + min_per_thread - 1) / min_per_thread` 是整数**向上取整**；比如总共只有 `length = 30` 个元素时，算出只需 2 个线程，避免为几十个数傻开 16 个线程，省得建线程比算数据还慢。
 - **`hardware_threads != 0 ? ... : 2`**：兜底防 `hardware_concurrency()` 返回 `0` 时把线程数算成 0。
+- **为什么用 `std::min(..., max_threads)` 取较小值**：同时卡死两头——数据少时按 `max_threads` 走（不白开多余线程），数据多时按硬件核数封顶（防超额认购）。
 - **注意主线程也要算 1 份**：后面通常只额外创建 `num_threads - 1` 个子线程，主线程自己算最后一块，不浪费自己这个现成线程！
 
 **注意点**
@@ -366,6 +367,7 @@ void task() {
 }
 ```
 
+- **示意占位函数说明**：`task_complete()`、`do_next_operation()`、`perform_cleanup()` 为后台业务的示意函数，`post_gui_event(task_complete_evt)` 表示向界面线程的事件队列投递“任务已完成”消息。
 - **`task_cancelled` 为什么用 `std::atomic<bool>`**：GUI 线程改它、后台线程每步读它，用原子变量既无数据竞争，又无需为查一次标志去抢互斥锁。
 - **为什么 `task()` 要拆成 `do_next_operation()` 小步循环**：如果后台一口气闷头跑 10 秒不查标志，GUI 线程就算把 `task_cancelled` 设成 `true` 并 `join()`，还是得傻等 10 秒才停得下来！
 
@@ -468,7 +470,8 @@ for (; (first != last) && !done.load(); ++first) {
 return last;                   // 没找到，或已被队友提前叫停
 ```
 
-- 传给子线程或 `std::async` 时，`done` 必须用 **`std::ref(done)`** 按引用共享（`std::atomic` 不可拷贝，且大家必须看同一面旗子）。
+- **变量含义**：`first`、`last` 是当前线程负责搜索的那一段子区间首尾迭代器，`match` 是要查找的目标值，`done` 是全体线程共享的 `std::atomic<bool>` 停止标志。
+- **传参注意**：把 `done` 传给子线程或 `std::async` 时必须用 **`std::ref(done)`** 按引用共享（`std::atomic` 不可拷贝，且大家必须看同一面旗子）。
 
 分块并行 `partial_sum` 的“先传末尾、再补块内”流水思路：
 
