@@ -101,7 +101,8 @@ unsigned long const num_threads =
     std::min(hardware_threads != 0 ? hardware_threads : 2, max_threads);
 ```
 
-- **`max_threads` 在防什么**：如果一共只有 30 个元素，向上取整只需 2 个线程；避免为几十个数傻开 16 个线程，创建线程的开销比算数据本身还大。
+- **`length` 是什么**：待处理数据的**总元素个数**（通常由 `std::distance(first, last)` 算出，前提已排除 `length == 0` 的空区间）。
+- **`max_threads` 在防什么**：`(length + min_per_thread - 1) / min_per_thread` 是整数**向上取整**；比如总共只有 `length = 30` 个元素时，算出只需 2 个线程，避免为几十个数傻开 16 个线程，省得建线程比算数据还慢。
 - **`hardware_threads != 0 ? ... : 2`**：兜底防 `hardware_concurrency()` 返回 `0` 时把线程数算成 0。
 - **注意主线程也要算 1 份**：后面通常只额外创建 `num_threads - 1` 个子线程，主线程自己算最后一块，不浪费自己这个现成线程！
 
