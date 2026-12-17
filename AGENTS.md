@@ -10,6 +10,7 @@
 | 当前工作 | 项目技能 |
 |---|---|
 | 按用户阅读节奏给出草稿、写入或局部返修 | [逐篇交付笔记](agent/skills/deliver-note/SKILL.md) |
+| 为二维切分、内存布局、多队列拓扑等难点编程绘制高清配图 | [高清技术配图](agent/skills/draw-note-diagram/SKILL.md) |
 | 按知识点核对材料，在聊天和内部保留同一份来源对应 | [逐点来源核对](agent/skills/trace-note-sources/SKILL.md) |
 | 拆解已授权工作、核算进度、更新验收和交接 | [计划与进度](agent/skills/plan-progress/SKILL.md) |
 
@@ -35,6 +36,7 @@ ChapterNN_topic/                      # 每章一个目录，如 Chapter07_class
 ├── README.md                         # 章节导航页（知识点索引 + 速查 + 上下章链接）
 ├── note_N_M_descriptive_name.md      # 小节笔记，命名：note_<章>_<节>_<主题>.md
 ├── note_N_chapter_summary.md         # 章节总结笔记（仅教材章节 1–16 有）
+├── images/                           # 章节配图（高清技术示意 PNG 或素材截图）
 └── exercises/                        # 习题代码
     ├── exercise_N_M.cpp              # 命名：exercise_<章>_<题号>.cpp
     ├── exercise_N_M-K.cpp            # 连续题号用区间，如 exercise_12_6-7.cpp

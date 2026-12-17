@@ -24,6 +24,7 @@ ChapterNN_topic/
 ├── README.md                          # Chapter navigation with knowledge-point index
 ├── note_N_M_descriptive_name.md       # Per-section study notes
 ├── note_N_chapter_summary.md          # Chapter summary & exam quick-reference (textbook chapters)
+├── images/                            # Section diagrams (programmed high-DPI PNGs or source images)
 └── exercises/                         # C++ exercise source files
     └── exercise_N_M.cpp               # Naming: exercise_<chapter>_<number>.cpp
 ```
