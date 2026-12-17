@@ -1,6 +1,6 @@
 # 第 17 章逐知识点来源对照
 
-核对日期为 2026-12-16。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 76 项对应当前工作区的 17.1–17.8。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
+核对日期为 2026-12-17。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 77 项对应当前工作区的 17.1–17.8。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
 
 ## 材料与读法
 
@@ -129,7 +129,7 @@
 <a id="s17-8"></a>
 ## 17.8 并发代码设计与性能
 
-2026-12-16 草稿在会话交付并获用户批准写入正式文件 `note_17_8_designing_concurrent_code_and_performance.md`（9 点，待用户阅读确认）。依据为从 Williams PDF 第 8 章（231–275 页）与 Meyers Item 35–36（PDF 259–266 页，印刷 241–248 页）实际提取的正文；三篇旧笔记 **本篇未使用**；C++17 并行执行策略按 [问题 A6](../AUDIT.md#a6) 留空。线程数计算、`padded_counter`、`join_threads`、并行 `accumulate`/`for_each`/`find` 均已补足外壳以 Apple Clang `-std=c++11 -Wall -Wextra -pthread` 零警告编译运行通过。
+2026-12-16 草稿在会话交付并获用户批准写入正式文件 `note_17_8_designing_concurrent_code_and_performance.md`（2026-12-17 按用户要求在知识点 4 后增补“内存对齐与内存填充”为知识点 5，共 10 点，待用户阅读确认）。主体依据为从 Williams PDF 第 8 章（231–275 页）与 Meyers Item 35–36（PDF 259–266 页，印刷 241–248 页）实际提取的正文；知识点 5 的 C++11 自然对齐与 `alignas`/`alignof` 对比系用户批准增补的 C++11 语言基础补充；三篇旧笔记 **本篇未使用**；C++17 并行执行策略按 [问题 A6](../AUDIT.md#a6) 留空。线程数计算、`padded_counter`/`AlignedCounter`、`join_threads`、并行 `accumulate`/`for_each`/`find` 均已补足外壳以 Apple Clang `-std=c++11 -Wall -Wextra -pthread` 零警告编译运行通过。
 
 | 当前知识点 | 可复核的资料正文（PDF 页） | 例子与简化说明 |
 |---|---|---|
@@ -137,11 +137,12 @@
 | [2. 线程数不是越多越好：硬件并发数、超额认购与切换代价](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id2) | Williams §8.2.1、§8.2.5，239–240、243 页，清单 8.2/8.7（248、260 页）；Meyers Item 35，259–263 页（三种线程含义、`system_error`、超额认购与缓存冷启动/污染）。 | 线程数计算模板摘自清单 8.2/8.7 简化，后台以 C++11 编译运行通过。 |
 | [3. 缓存乒乓与伪共享：没改同一个变量，为什么多核还是卡成单核？](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id3) | Williams §8.2.2–8.2.3，240–242 页；§8.3.2 填充排查法，246–247 页。 | 缓存乒乓 Mermaid 图与 `padded_counter` 填充示意据 §8.2.3、§8.3.2 简化整理，后台实测通过。 |
 | [4. 数据紧凑与访问模式：同一线程紧挨着放，跨线程隔开，矩阵分块更吃缓存](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id4) | Williams §8.2.4、§8.3.1–8.3.2，242–247 页（1000×1000 矩阵切法对比、锁与数据同/异缓存行权衡、三条布局原则）。 | 矩阵对照表与选型 Mermaid 图据正文数据整理；配图 `images/matrix_blocking_comparison.png` 由 Agent 据 245 页 1000×1000 切块数据编程绘制（原书 244 页图 8.3 仅示意单元素乘法定义）。 |
-| [5. 并行算法中的异常安全：别让未捕获异常和未汇合线程触发 terminate](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id5) | Williams §8.4.1，247–255 页（清单 8.2–8.5）。 | `join_threads` 守卫取自 252 页，`std::async` 版 `parallel_accumulate` 由清单 8.5 简化，后台实测通过。 |
-| [6. 可扩展性与 Amdahl 定律：为什么核数翻 100 倍，程序可能连 3 倍都提不到？](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id6) | Williams §8.4.2，255–256 页（可扩展性、Amdahl 公式及 `f_s=0`、`f_s=1/3` 算例）。 | 数值对照表与瓶颈 Mermaid 图由 Agent 据公式整理。 |
-| [7. 用多线程隐藏延迟与提高响应能力：别让 CPU 干等 I/O，别让界面卡死](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id7) | Williams §8.4.3–8.4.4，256–259 页（杀毒软件例、清单 8.6 GUI 分离）；Meyers Item 35–36，262、264–265 页（GUI 显式指定 `std::launch::async`）。 | 协作 Mermaid 图与后台取消循环由清单 8.6 简化整理。 |
-| [8. 实战一：并行 for_each——手写分块版 vs std::async 递归版](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id8) | Williams §8.5.1，259–261 页（清单 8.7–8.8）。 | 两种路线表据正文对比整理；示例代码取自清单 8.8 精简，后台实测正常路径与异常传播通过。 |
-| [9. 实战二：带提前终止的并行 find 与带前后依赖的并行 partial_sum](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id9) | Williams §8.5.2–8.5.3，261–275 页（清单 8.9–8.13）。 | `find` 核心循环由清单 8.10 简化并实测通过；`partial_sum` 流水 Mermaid 图据 267 页分块例整理（修正中文 PDF 第 267 页 `24+21=55` 印误为 `45`）。 |
+| [5. 内存对齐与内存填充：先分清“地址规矩”和“塞空字节”，再选对防伪共享写法](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id5) | 缓存行与 `char padding[...]` 防伪共享：Williams §8.2.3、§8.3.2，242、246–247 页（正文已读）；对齐提及：Williams §5.1.1（110 页）、Meyers Item 15（115 页）。C++11 默认对齐规则与 `alignas`/`alignof` 对比：两份 PDF 无专节展开，系 2026-12-17 按用户要求增补的 C++11 标准语言基础。 | `PaddedCounter`/`AlignedCounter` 对比代码为自拟示例，经 Apple Clang C++11 实测通过（`sizeof` 分别为 72/64、`alignof` 分别为 8/64）；配图 `images/alignment_vs_padding.png` 由 Agent 按 `draw-note-diagram` 技能编程绘制。 |
+| [6. 并行算法中的异常安全：别让未捕获异常和未汇合线程触发 terminate](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id6) | Williams §8.4.1，247–255 页（清单 8.2–8.5）。 | `join_threads` 守卫取自 252 页，`std::async` 版 `parallel_accumulate` 由清单 8.5 简化，后台实测通过。 |
+| [7. 可扩展性与 Amdahl 定律：为什么核数翻 100 倍，程序可能连 3 倍都提不到？](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id7) | Williams §8.4.2，255–256 页（可扩展性、Amdahl 公式及 `f_s=0`、`f_s=1/3` 算例）。 | 数值对照表与瓶颈 Mermaid 图由 Agent 据公式整理。 |
+| [8. 用多线程隐藏延迟与提高响应能力：别让 CPU 干等 I/O，别让界面卡死](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id8) | Williams §8.4.3–8.4.4，256–259 页（杀毒软件例、清单 8.6 GUI 分离）；Meyers Item 35–36，262、264–265 页（GUI 显式指定 `std::launch::async`）。 | 协作 Mermaid 图与后台取消循环由清单 8.6 简化整理。 |
+| [9. 实战一：并行 for_each——手写分块版 vs std::async 递归版](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id9) | Williams §8.5.1，259–261 页（清单 8.7–8.8）。 | 两种路线表据正文对比整理；示例代码取自清单 8.8 精简，后台实测正常路径与异常传播通过。 |
+| [10. 实战二：带提前终止的并行 find 与带前后依赖的并行 partial_sum](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id10) | Williams §8.5.2–8.5.3，261–275 页（清单 8.9–8.13）。 | `find` 核心循环由清单 8.10 简化并实测通过；`partial_sum` 流水 Mermaid 图据 267 页分块例整理（修正中文 PDF 第 267 页 `24+21=55` 印误为 `45`）。 |
 
 <a id="optional-gap"></a>
 ## 待补证的位置
