@@ -1,6 +1,6 @@
 # 项目状态
 
-最后核对日期为 2026-12-17。**当前在第 8 步，[17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md)（10 点）已写入工作区，等待用户阅读确认后推进到 17.9。** 17.1–17.7 已交接，八篇正式文稿共 77 个知识点。整章采用 2026-11-29 批准的十一步计划，第 5–9 步按 Williams 书序排列。[当前计划](PLAN.md#eleven-steps)
+最后核对日期为 2026-12-18。**当前在第 9 步，[17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md)（8 点）已写入工作区，等待用户阅读确认后推进到第 10 步。** 17.1–17.8 已交接，九篇正式文稿共 85 个知识点。整章采用 2026-11-29 批准的十一步计划，第 5–9 步按 Williams 书序排列。[当前计划](PLAN.md#eleven-steps)
 
 ## 内容地图
 
@@ -15,7 +15,8 @@
 | [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对；审阅期润色了知识点 3、5、8、9 的表述 | 用户已读完并指示推进到 17.6。 |
 | [17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md) | 12 点已写入，审阅期补齐 Mermaid 图并按三样简化工序重构了知识点 1、4、10、11。12 个锚点在来源台账均有对应入口。 | 用户已读完并指示推进到 17.7。 |
 | [17.7 并发数据结构：从加锁到无锁](../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md) | 11 点已写入，审阅期补齐知识点 1、3、5、7–11 的因果链与短句分层；文件名、`#id1`–`#id11` 锚点与来源台账已核对 | 用户已读完并指示推进到 17.8。 |
-| [17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md) | 10 点已写入（含用户要求增补的内存对齐与填充），配 2 张高清 PNG 与 5 张 Mermaid 图；文件名、`#id1`–`#id10` 锚点与来源台账已同步核对 | 用户正在审阅中，待阅读确认后推进 17.9。 |
+| [17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md) | 10 点已写入（含用户要求增补的内存对齐与填充；审阅期润色 `#id4` 树节点指针避伪共享提示），配 2 张高清 PNG 与 5 张 Mermaid 图；文件名、`#id1`–`#id10` 锚点与来源台账已同步核对 | 用户已读完并指示推进到 17.9。 |
+| [17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md) | 8 点已获批写入，配工作窃取高清 PNG 与 4 张 Mermaid 图；文件名、`#id1`–`#id8` 锚点、图片路径与来源台账已同步核对 | 用户刚批准落盘，等待阅读确认后推进至第 10 步。 |
 
 上表的点数来自文稿。用户允许继续阅读下一篇与技术验收分别记录。各点的出处、证据强度和待确认事项见[第 17 章来源对照](sources/chapter17.md)。
 

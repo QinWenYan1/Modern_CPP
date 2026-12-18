@@ -1,6 +1,6 @@
 # 第 17 章逐知识点来源对照
 
-核对日期为 2026-12-17。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 77 项对应当前工作区的 17.1–17.8。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
+核对日期为 2026-12-18。每篇交付时，在聊天中给出同一份逐点对照，在此保留具体位置。下列 85 项对应当前工作区的 17.1–17.9。定位指向用来核对知识点的正文，范围是所列结论和例子。用户阅读、整篇验收及本轮任务另见[项目状态](../STATE.md)和[当前计划](../PLAN.md)。
 
 ## 材料与读法
 
@@ -129,7 +129,7 @@
 <a id="s17-8"></a>
 ## 17.8 并发代码设计与性能
 
-2026-12-16 草稿在会话交付并获用户批准写入正式文件 `note_17_8_designing_concurrent_code_and_performance.md`（2026-12-17 按用户要求在知识点 4 后增补“内存对齐与内存填充”为知识点 5，共 10 点，待用户阅读确认）。主体依据为从 Williams PDF 第 8 章（231–275 页）与 Meyers Item 35–36（PDF 259–266 页，印刷 241–248 页）实际提取的正文；知识点 5 的 C++11 自然对齐与 `alignas`/`alignof` 对比系用户批准增补的 C++11 语言基础补充；三篇旧笔记 **本篇未使用**；C++17 并行执行策略按 [问题 A6](../AUDIT.md#a6) 留空。线程数计算、`padded_counter`/`AlignedCounter`、`join_threads`、并行 `accumulate`/`for_each`/`find` 均已补足外壳以 Apple Clang `-std=c++11 -Wall -Wextra -pthread` 零警告编译运行通过。
+2026-12-16 草稿在会话交付并获用户批准写入正式文件 `note_17_8_designing_concurrent_code_and_performance.md`（2026-12-17 按用户要求在知识点 4 后增补“内存对齐与内存填充”为知识点 5，共 10 点，用户已读完并推进至 17.9）。主体依据为从 Williams PDF 第 8 章（231–275 页）与 Meyers Item 35–36（PDF 259–266 页，印刷 241–248 页）实际提取的正文；知识点 5 的 C++11 自然对齐与 `alignas`/`alignof` 对比系用户批准增补的 C++11 语言基础补充；三篇旧笔记 **本篇未使用**；C++17 并行执行策略按 [问题 A6](../AUDIT.md#a6) 留空。线程数计算、`padded_counter`/`AlignedCounter`、`join_threads`、并行 `accumulate`/`for_each`/`find` 均已补足外壳以 Apple Clang `-std=c++11 -Wall -Wextra -pthread` 零警告编译运行通过。
 
 | 当前知识点 | 可复核的资料正文（PDF 页） | 例子与简化说明 |
 |---|---|---|
@@ -143,6 +143,22 @@
 | [8. 用多线程隐藏延迟与提高响应能力：别让 CPU 干等 I/O，别让界面卡死](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id8) | Williams §8.4.3–8.4.4，256–259 页（杀毒软件例、清单 8.6 GUI 分离）；Meyers Item 35–36，262、264–265 页（GUI 显式指定 `std::launch::async`）。 | 协作 Mermaid 图与后台取消循环由清单 8.6 简化整理。 |
 | [9. 实战一：并行 for_each——手写分块版 vs std::async 递归版](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id9) | Williams §8.5.1，259–261 页（清单 8.7–8.8）。 | 两种路线表据正文对比整理；示例代码取自清单 8.8 精简，后台实测正常路径与异常传播通过。 |
 | [10. 实战二：带提前终止的并行 find 与带前后依赖的并行 partial_sum](../../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md#id10) | Williams §8.5.2–8.5.3，261–275 页（清单 8.9–8.13）。 | `find` 核心循环由清单 8.10 简化并实测通过；`partial_sum` 流水 Mermaid 图据 267 页分块例整理（修正中文 PDF 第 267 页 `24+21=55` 印误为 `45`）。 |
+
+<a id="s17-9"></a>
+## 17.9 线程池与线程中断
+
+2026-12-18 草稿在会话交付并获用户批准写入正式文件 `note_17_9_thread_pools_and_thread_interruption.md`（8 点，813 行，待用户阅读确认）。依据为从 Williams PDF 第 9 章（277–303 页）、Meyers Item 35–37（PDF 259–263、267、272–275 页）实际提取的正文，以及旧章 [README 习题 1](../../Chapter17_concurrency_parallelism/README.md)；三篇旧笔记 **本篇未使用**；严格限定 C++11/14，不引入未获授权的 C++17 `invoke_result_t` 或 C++20 `jthread`/`stop_token`。全部 6 组核心 C++11 实现已补足外壳以 Apple Clang 16.0.0 (`-std=c++11 -Wall -Wextra -pthread`) 零警告编译运行通过；高清配图 `images/thread_pool_work_stealing.png` 由 Agent 按 `draw-note-diagram` 技能编程绘制并视觉自检通过。
+
+| 当前知识点 | 可复核的资料正文（PDF 页） | 旧稿、例子与简化说明 |
+|---|---|---|
+| [1. 最简单的线程池：固定线程、任务队列与成员声明顺序铁律](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id1) | Williams §9.1（277 页，公务车池类比与设计三问）、§9.1.1（277–279 页，清单 9.1）；Meyers Item 35（262–263 页，系统线程池与自建时机）、Item 37（272–273、275 页，`std::thread` 放成员列表最后）。 | 三篇旧笔记未使用。示例由清单 9.1 简化并补 `hardware_concurrency()==0` 兜底（修正 PDF 279 页 `worker_queue`/“数据”印误），C++11 实测通过。 |
+| [2. 提交任务返回 future：为什么 std::function 装不下 packaged\_task，必须自写 function\_wrapper](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id2) | Williams §9.1.2（280–283 页，清单 9.2 `function_wrapper` 与 `submit()`、清单 9.3 `parallel_accumulate` 块粒度与异常安全）。 | 三篇旧笔记未使用。`function_wrapper` 与 `submit()` 由清单 9.2 简化并经 C++11 实测（含异常重抛）；Mermaid 图为整理；未照抄清单 9.3 漏参代码。 |
+| [3. 面试手写通用线程池：变参 enqueue、shared\_ptr 适配与条件变量优雅关池](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id3) | 旧章 [README](../../Chapter17_concurrency_parallelism/README.md) 习题 1（L60–74）；Meyers Item 36（267 页，C++11 变参 `result_of<F(Ts...)>::type`）；Williams §4.1.1–4.1.2、§9.1.1–9.1.2（278–282 页）。 | 覆盖旧 README 习题 1（修正 `p`/`pool` 与 `life`/`meaning` 两处笔误）；`shared_ptr<packaged_task>` + CV 通用实现与对比表为面试综合整理，C++11 实测通过（含排空剩余任务）。 |
+| [4. 等待依赖任务的致命陷阱：线程池死锁与 run\_pending\_task() 解法](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id4) | Williams §9.1.3（283–285 页，清单 9.4 `run_pending_task()`、清单 9.5 基于线程池的并行快排）。 | 三篇旧笔记未使用。代码由清单 9.4–9.5 简化（修正 PDF 285 页清单 9.5 误多 `!` 的编译/逻辑错），2 线程小池实测递归快排零死锁；对比 Mermaid 图为整理。 |
+| [5. 告别单全局队列热点：用 thread\_local 本地队列消灭锁竞争与缓存乒乓](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id5) | Williams §9.1.4（285–287 页，清单 9.6 `thread_local` 本地队列、无锁全局队列仍缓存乒乓、分治负载不均）。 | 三篇旧笔记未使用。代码由清单 9.6 简化（补全原书漏掉的 `std::move(f)`）并经 C++11 实测。 |
+| [6. 工作窃取 (Work Stealing)：自己队头 LIFO 吃热缓存，空闲线程队尾 FIFO 偷大块](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id6) | Williams §9.1.5（287–292 页，清单 9.7 `work_stealing_queue`、清单 9.8 工作窃取池与环状扫描、动态扩缩容尾注）；Meyers Item 35（262 页，工业调度器采用 work-stealing）。 | 三篇旧笔记未使用。代码由清单 9.7–9.8 精简（修正清单 9.8 单循环建队列+启线程的数据竞争 BUG，拆为双循环）并实测通过；配图 `images/thread_pool_work_stealing.png` 由 Agent 据 §9.1.4–§9.1.5 编程绘制并视觉核验。 |
+| [7. 协作式线程中断：为什么不能强杀线程，以及 interruptible\_thread 安全退出链路](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id7) | Williams §9.2–§9.2.2（292–294 页，清单 9.9 `interruptible_thread`、`interruption_point()`）、§9.2.6（300 页，顶层 `catch` 防 `terminate`）、§9.2.7（301–303 页，清单 9.13 先全中断再全 `join`）；Meyers Item 37（274–275 页及脚注 3）。 | 三篇旧笔记未使用。代码整合清单 9.9 与 §9.2.2/§9.2.6 并经 C++11 实测（验证 RAII 栈回溯）；修正 PDF 300 页“异常传入析构函数”误译；时序 Mermaid 图为整理。 |
+| [8. 中断沉睡中的阻塞等待：条件变量的竞态缝隙与 condition\_variable\_any 根治方案](../../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md#id8) | Williams §9.2.3（294–297 页，清单 9.10–9.11 `notify_all`、RAII 守卫与 1ms 超时）、§9.2.4（297–299 页，清单 9.12 `condition_variable_any` + `custom_lock`）、§9.2.5（299–300 页，`future::wait_for` 兜底）。 | 三篇旧笔记未使用。`custom_lock` 由清单 9.12 简化并与方案 A/`future` 版均经 C++11 实测（含 30 轮竞态窗口压测；修正 PDF 299 页 `uf.wait_for` 多写 `lk` 且漏 `)` 的编译错）；对比表与时序 Mermaid 图为整理。 |
 
 <a id="optional-gap"></a>
 ## 待补证的位置

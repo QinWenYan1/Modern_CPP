@@ -1,0 +1,813 @@
+# 📘 17.9 线程池与线程中断 (Thread Pools and Thread Interruption)
+
+> 本节承接 17.8 的并发设计思想，聚焦两个高级线程管理主题（基于 C++11/14，覆盖旧章线程池习题）：
+> ① 用**线程池（thread pool）**复用线程、避免依赖死锁并用**工作窃取（work stealing）**榨干多核性能；② 用**协作式中断（cooperative interruption）**安全叫停运行中或阻塞沉睡的线程。
+
+---
+
+## 🧠 核心概念总览
+
+1. [*知识点1: 最简单的线程池：固定线程、任务队列与成员声明顺序铁律*](#id1)
+2. [*知识点2: 提交任务返回 future：为什么 std::function 装不下 packaged\_task，必须自写 function\_wrapper*](#id2)
+3. [*知识点3: 面试手写通用线程池：变参 enqueue、shared\_ptr 适配与条件变量优雅关池*](#id3)
+4. [*知识点4: 等待依赖任务的致命陷阱：线程池死锁与 run\_pending\_task() 解法*](#id4)
+5. [*知识点5: 告别单全局队列热点：用 thread\_local 本地队列消灭锁竞争与缓存乒乓*](#id5)
+6. [*知识点6: 工作窃取 (Work Stealing)：自己队头 LIFO 吃热缓存，空闲线程队尾 FIFO 偷大块*](#id6)
+7. [*知识点7: 协作式线程中断：为什么不能强杀线程，以及 interruptible\_thread 安全退出链路*](#id7)
+8. [*知识点8: 中断沉睡中的阻塞等待：条件变量的竞态缝隙与 condition\_variable\_any 根治方案*](#id8)
+
+---
+
+<a id="id1"></a>
+## ✅ 知识点1: 最简单的线程池：固定线程、任务队列与成员声明顺序铁律
+
+前几节一有并发活就 `std::thread` 现建一个线程，干完再销毁。如果每秒涌来几千个短任务，每次现建线程会把系统拖垮——怎样预先备好固定数量的线程循环领活，又不在析构或构造抛异常时崩溃？
+
+**理论**
+
+- **一句话结论**：**线程池（thread pool）**像公司公务车池一样预建固定数量的工作线程，从共享队列循环领活。
+  - 其中**成员声明顺序**与**构造异常兜底**是两条生命线，写错就会析构崩溃或永久死等。
+- **为什么不能每个任务都现建 `std::thread`？（Williams §9.1，Meyers Item 35）**
+  - 创建/销毁系统线程开销高，短任务还没算完，时间全耗在建线程上。
+  - 任务一多会开爆线程数，触发 `std::system_error` 或严重**超额认购**（见 [17.8 知识点2](./note_17_8_designing_concurrent_code_and_performance.md#id2)）。
+  - C++11 标准库未强制提供线程池，自行封装线程池正是直接使用 `std::thread` 的经典正当场景（Meyers Item 35）。
+- **四件套成员的声明顺序铁律（Williams §9.1.1，Meyers Item 37）**
+  - C++ 类成员**按声明顺序构造，按严格逆序析构**，顺序绝不能颠倒：
+    1. `done`（停止标志）→ 2. `work_queue`（任务队列）→ 3. `threads`（工作线程组）→ 4. `joiner`（RAII 汇合守卫，放最后）。
+  - **正常析构链**：`~thread_pool()` 先设 `done = true` → `~joiner()` 等全部线程停稳 → 毁 `threads` → 最后毁队列和标志。
+  - **写反的后果**：若 `joiner` 排在 `work_queue` 或 `done` 前面，析构会**先删队列和标志再停线程**。
+    - 仍在跑 `while (!done)` 和 `try_pop()` 的工作线程直接踩悬空内存，触发未定义行为崩溃！
+- **构造函数里为什么必须包 `try/catch(...)`？**
+  - 启动第 `k` 个线程抛异常时，**`~thread_pool()` 不会执行**，但已构造的成员 `joiner` 仍会逆序析构。
+  - 若不在 `catch(...)` 里手动设 `done = true; throw;`，`joiner` 会死等前 `k-1` 个线程永远退不出循环，直接挂死！
+- **最简版的三大短板（推动后续逐级演进）**
+  - `submit()` 返回 `void`：拿不到结果，也无法等待单个任务完成（见 [知识点2](#id2)）。
+  - 队列空时 `yield()` 忙轮询：没活干也在反复抢锁空查，白白烧 CPU（见 [知识点3](#id3)）。
+  - 析构直接丢弃未领出任务，且遇到“任务互等”会死锁（见 [知识点4](#id4)）。
+
+**示例/实践**
+
+最简线程池的成员声明顺序、异常安全构造与工作循环（由 Williams 清单 9.1 简化，补足核数返 0 兜底）：
+
+```cpp
+class thread_pool {
+    std::atomic_bool done;
+    threadsafe_queue<std::function<void()>> work_queue;
+    std::vector<std::thread> threads;
+    join_threads joiner;
+
+    void worker_thread() {
+        while (!done) {
+            std::function<void()> task;
+            if (work_queue.try_pop(task)) task();
+            else std::this_thread::yield();
+        }
+    }
+public:
+    thread_pool() : done(false), joiner(threads) {
+        unsigned const hc = std::thread::hardware_concurrency();
+        unsigned const count = hc ? hc : 2;
+        try {
+            for (unsigned i = 0; i < count; ++i)
+                threads.push_back(std::thread(&thread_pool::worker_thread, this));
+        } catch (...) { done = true; throw; }
+    }
+    ~thread_pool() { done = true; }
+    template<typename F>
+    void submit(F f) { work_queue.push(std::function<void()>(f)); }
+};
+```
+
+- **外部依赖类型来源**：
+  - `threadsafe_queue`：线程安全队列（见 [17.3 知识点6](./note_17_3_condition_variables.md#id6)、[17.7 知识点2](./note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2)），`try_pop(task)` 非阻塞弹任务。
+  - `join_threads`：RAII 线程数组守卫（见 [17.8 知识点6](./note_17_8_designing_concurrent_code_and_performance.md#id6)），析构时对 `threads` 里每个可汇合线程调 `join()`。
+- **核心成员与操作拆解**：
+  - `done`：`std::atomic_bool` 退出开关；置 `true` 后各工作线程在下一轮循环自动退出。
+  - `task` / `F f`：`F` 为外部传入的无参可调用类型，`submit(f)` 将其装入 `std::function<void()>` 入队，工作线程取出到局部 `task` 后调用 `task()`。
+  - `hc ? hc : 2`：`hardware_concurrency()` 无法探测核数时可能返回 `0`，用保底值 `2` 避免启 0 个线程。
+  - `std::thread(&thread_pool::worker_thread, this)`：以成员函数指针和当前 `this` 启动线程；此时 `done` 与 `work_queue` 已构造完成。
+  - `std::this_thread::yield()`：队列空时主动让出 CPU 时间片，给其他线程推任务的机会。
+
+**注意点**
+
+> ⚠️ **面试常考原题：“线程池成员顺序随便换会怎样？”**
+> - **`std::thread` 组和 `joiner` 永远排在最后**（Meyers Item 37 同步强调）。
+> - 只要有线程访问的数据成员排在 `joiner` 后，析构就会先毁数据再停线程，触发悬空崩溃！
+
+---
+
+<a id="id2"></a>
+## ✅ 知识点2: 提交任务返回 future：为什么 std::function 装不下 packaged\_task，必须自写 function\_wrapper
+
+上一节的最简线程池把任务扔进去就不管了（`submit` 返回 `void`）。现在我想让 `submit(f)` 返回 `std::future<R>`，好在主线程等它算完并取回结果或异常——把任务包成 `std::packaged_task` 塞进原来的 `work_queue`，为什么连编译都过不了？
+
+**理论**
+
+- **一句话结论**：`std::packaged_task` 独占结果写端，**只移动不可拷贝**；而 C++11/14 的 `std::function<void()>` 硬性要求目标**可拷贝构造**。
+  - 解决办法是手写一个只可移动的类型擦除包装器 **`function_wrapper`** 替代 `std::function<void()>`。
+- **为什么塞进 `std::function` 会编译失败？（Williams §9.1.2）**
+  - 返回 `std::future` 靠 `std::packaged_task<R()>`（见 [17.4 知识点4](./note_17_4_asynchronous_tasks_and_futures.md#id4)），它禁用拷贝以防两个副本同时写共享状态。
+  - `std::function<void()>` 本身支持拷贝，编译器会强制检查被包装对象能否拷贝——塞入 `packaged_task` 当场报错。
+- **解法：`function_wrapper` 类型擦除（Williams 清单 9.2）**
+  - 内部定义虚基类 `impl_base`（`virtual void call() = 0`）+ 模板子类 `impl_type<F>`（按移动存任意只移动对象 `F`）。
+  - 外层用 **`std::unique_ptr<impl_base>`** 持有它，对外只暴露无参 `void operator()()`，天然**只移动、不拷贝**！
+  - **为什么禁用拷贝构造要同时写 `const function_wrapper&` 和 `function_wrapper&`？**
+    - 因为类里有万能引用模板构造 `template<typename F> function_wrapper(F&&)`。
+    - 若只删 `const&`，拿非 const 左值拷贝时模板 `F&&` 匹配更精确，会绕过禁拷贝并编译炸裂！
+- **`submit(FunctionType f)` 的四步顺序绝不能反**
+  1. 用 `typename std::result_of<FunctionType()>::type` 推导 `f()` 的返回类型 `result_type`。
+  2. 构造 `std::packaged_task<result_type()> task(std::move(f))`。
+  3. **先** `res = task.get_future()` 拿到结果句柄。
+  4. **再** `work_queue.push(std::move(task))` 入队并返回 `res`。
+  - **写反的后果**：先 `std::move(task)` 会把 `task` 掏空，随后再调 `get_future()` 直接抛 `std::future_error`！
+- **任务粒度权衡与异常安全（Williams 清单 9.3）**
+  - 用线程池跑 `parallel_accumulate` 时应按**固定小块（`block_size`）**切分而非按线程数切，核心越多自动扩展越快。
+  - 但任务不能切太碎：每次 `submit` 都有堆分配 `impl_type`、建共享状态和入队同步开销，**过碎反而慢于单线程**。
+  - 任务内抛出的异常会自动进入 `future`，在调用者 `res.get()` 时重抛（见 [17.4 知识点6](./note_17_4_asynchronous_tasks_and_futures.md#id6)）。
+
+**示例/实践**
+
+`submit(f)` 把任务打包入队并将结果通过 `future` 交回调用者的完整链路：
+
+```mermaid
+flowchart LR
+    C["调用者 submit(f)"] --> PT["构造 packaged_task(move(f))"]
+    PT -->|"先取句柄"| F["返回 std::future 给调用者"]
+    PT -->|"再 move 进 function_wrapper"| Q["work_queue 任务队列"]
+    Q -->|"try_pop"| W["工作线程执行 task()"]
+    W -->|"写入结果或异常"| S["共享状态 (shared state)"]
+    S -->|"res.get() 取回"| C
+```
+
+只可移动的函数包装器 `function_wrapper` 核心结构（由 Williams 清单 9.2 简化）：
+
+```cpp
+class function_wrapper {
+    struct impl_base {
+        virtual void call() = 0;
+        virtual ~impl_base() {}
+    };
+    std::unique_ptr<impl_base> impl;
+    template<typename F>
+    struct impl_type : impl_base {
+        F f;
+        impl_type(F&& f_) : f(std::move(f_)) {}
+        void call() override { f(); }
+    };
+public:
+    template<typename F>
+    function_wrapper(F&& f) : impl(new impl_type<F>(std::move(f))) {}
+    void operator()() { impl->call(); }
+    function_wrapper() = default;
+    function_wrapper(function_wrapper&& other) : impl(std::move(other.impl)) {}
+    function_wrapper& operator=(function_wrapper&& other) {
+        impl = std::move(other.impl);
+        return *this;
+    }
+    function_wrapper(const function_wrapper&) = delete;
+    function_wrapper(function_wrapper&) = delete;
+    function_wrapper& operator=(const function_wrapper&) = delete;
+};
+```
+
+- **人话意象**：`impl_base` 是统一规格的快递箱，`impl_type<F>` 是箱里装的具体货物；队列只认快递箱，拆箱一律调 `call()`。
+- **关键符号说明**：
+  - `F` / `f_` / `f`：被包装的具体只移动类型（如 `std::packaged_task<int()>`），在构造 `impl_type<F>` 时完成**类型擦除**。
+  - `impl`：`std::unique_ptr<impl_base>` 独占堆对象，自动析构防泄露；`other` 是移动构造/赋值时被转走所有权的源对象。
+  - `operator()()`：工作线程写 `task()` 时，通过虚函数多态派发到 `impl_type<F>::call()` 运行真正的 `f()`。
+
+配合 `function_wrapper` 的 `submit()` 核心实现（Williams 清单 9.2）：
+
+```cpp
+template<typename FunctionType>
+std::future<typename std::result_of<FunctionType()>::type>
+submit(FunctionType f) {
+    typedef typename std::result_of<FunctionType()>::type result_type;
+    std::packaged_task<result_type()> task(std::move(f));
+    std::future<result_type> res(task.get_future());
+    work_queue.push(std::move(task));
+    return res;
+}
+```
+
+- **关键符号说明**：
+  - `FunctionType` / `f`：外部传入的无参可调用对象；`result_type` 由 C++11 的 `std::result_of<FunctionType()>::type` 编译期算出。
+  - `task` / `res`：分别是绑定该任务的 `std::packaged_task` 与交给调用者取结果的 `std::future`。
+  - `work_queue`：线程池的 `threadsafe_queue<function_wrapper>`，`push(std::move(task))` 会隐式调用 `function_wrapper(F&&)` 装箱入队。
+
+**注意点**
+
+> 💡 如果任务需要带参数怎么办？`submit()` 只收无参 `f`，外部可用 lambda 捕获或 `std::bind` 绑定；想直接支持 `enqueue(f, arg1, arg2...)` 变参提交，看下一节面试通用版。
+
+---
+
+<a id="id3"></a>
+## ✅ 知识点3: 面试手写通用线程池：变参 enqueue、shared\_ptr 适配与条件变量优雅关池
+
+面试手写题（含旧 README 习题 1）通常直接要求 `ThreadPool pool(4)`、支持变参 `enqueue(f, args...)` 且空闲不烧 CPU。怎样写出既精简又零漏洞的通用版？
+
+**理论**
+
+- **一句话结论**：面试通用线程池靠三板斧收口——变参 `std::bind` 接任意参数、`shared_ptr` 绕开手写包装器、条件变量取代空转。
+  - 这样约 40 行就能写出零 CPU 忙轮询、且析构排空剩余任务的完整实现。
+- **三项关键工程升级（覆盖旧章习题 1，结合 Meyers Item 36 与 Williams §4.1/§9.1）**
+  1. **支持指定线程数 + 变参 `enqueue(F&& f, Args&&... args)`**
+     - 构造函数接收 `size_t n`（如 `ThreadPool pool(4)`），按业务场景灵活指定线程数，不再写死核数。
+     - 用 C++11 尾置返回 **`-> std::future<typename std::result_of<F(Args...)>::type>`** 推导返回值（Meyers Item 36）。
+     - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把带参调用打包成 0 参对象，装进 `packaged_task<R()>`。
+  2. **为什么套一层 `std::shared_ptr` 就能塞进 `std::function<void()>`？**
+     - `packaged_task` 不可拷贝，但指向它的 **`std::shared_ptr` 可以拷贝**！
+     - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可塞进 `std::function<void()>`！
+  3. **用 `std::condition_variable` 取代 `yield()` 空转，并优雅排空关闭**
+     - 没活时，工作线程调 `cv.wait(lk, [this]{ return stop || !tasks.empty(); })` **真正睡眠，零 CPU 占用**（见 [17.3 知识点3](./note_17_3_condition_variables.md#id3)）。
+     - 仅当 `stop && tasks.empty()` 才退出循环——析构时会**把队列里已提交的剩余任务跑完**再关池（见 [17.3 知识点9](./note_17_3_condition_variables.md#id9)）。
+     - **关池铁律**：`~ThreadPool()` 改 `stop = true` **必须先持锁 `mtx`**，解锁后再 `cv.notify_all()`。
+       - 否则可能正好撞在“工作线程查完谓词、尚未入睡”的空隙里错过通知，导致线程永久睡死（见 [17.3 知识点4](./note_17_3_condition_variables.md#id4)）！
+- **面试双路线对照：Williams 路线 vs 经典手写路线**
+
+| 对比维度 | Williams `function_wrapper` + `yield`（§9.1.2） | 面试通用 `shared_ptr` + CV 版（旧 README 习题 1） |
+|---|---|---|
+| 代码量 | 偏长（需手写类型擦除类与并发队列） | **极精简（40 行内手写完毕）** |
+| 任务装箱开销 | 1 次 `new impl_type`，无原子引用计数 | 1 次 `make_shared`（带原子引用计数）+ `std::function` |
+| 队列为空时 CPU | `yield()` 持续忙轮询，烧 CPU | **`cv.wait()` 真正睡眠，零 CPU 占用** |
+| 析构剩余任务 | 设 `done = true` 立刻退出，**丢弃未领出任务** | 设 `stop = true` 广播唤醒，**排空剩余任务再退出** |
+
+**示例/实践**
+
+面试手写通用线程池的 `enqueue`、工作循环与优雅关池核心代码（覆盖旧章 README 习题 1，并修正旧题中对象名 `p`/`pool` 与返回值 `life`/`meaning` 两处笔误）：
+
+```cpp
+// 核心成员按顺序声明：mtx -> cv -> tasks -> stop -> workers（线程组放最后）
+template<class F, class... Args>
+auto enqueue(F&& f, Args&&... args)
+    -> std::future<typename std::result_of<F(Args...)>::type> {
+    using R = typename std::result_of<F(Args...)>::type;
+    auto task = std::make_shared<std::packaged_task<R()>>(
+        std::bind(std::forward<F>(f), std::forward<Args>(args)...));
+    std::future<R> res = task->get_future();
+    {
+        std::lock_guard<std::mutex> lk(mtx);
+        tasks.emplace([task] { (*task)(); });
+    }
+    cv.notify_one();
+    return res;
+}
+```
+
+工作线程睡眠领活与析构优雅关池核心片段：
+
+```cpp
+// 工作线程主循环（置于构造函数 workers.emplace_back([this]{ ... }) 内）
+for (;;) {
+    std::function<void()> task;
+    {
+        std::unique_lock<std::mutex> lk(mtx);
+        cv.wait(lk, [this] { return stop || !tasks.empty(); });
+        if (stop && tasks.empty()) return;
+        task = std::move(tasks.front());
+        tasks.pop();
+    }
+    task();
+}
+// 析构函数：先持锁改 stop，再广播唤醒并逐个 join
+~ThreadPool() {
+    { std::lock_guard<std::mutex> lk(mtx); stop = true; }
+    cv.notify_all();
+    for (auto& w : workers) w.join();
+}
+```
+
+对应旧章 README 习题 1 的标准调用方式：
+
+```cpp
+ThreadPool pool(4);
+auto f = pool.enqueue([](int life) { return life; }, 42);
+std::cout << f.get() << std::endl;   // 输出 42
+```
+
+- **成员变量与符号说明**：
+  - `mtx` / `cv` / `tasks`：线程池私有互斥锁、条件变量与 `std::queue<std::function<void()>>` 任务队列。
+  - `stop` / `workers` / `w`：`bool stop = false` 为关池标志，`workers` 是排在最后的 `std::vector<std::thread>`，`w` 为其中单个工作线程。
+  - `F` / `Args` / `R` / `task` / `res`：变参任务类型、返回值别名、`shared_ptr<packaged_task<R()>>` 与对应的 `std::future<R>`。
+  - 调用示例里 `pool` 是 4 线程池实例，`life` 接收实参 `42`，`f` 为 `std::future<int>`。
+- **关键执行细节拆解**：
+  - **为什么 `task()` 放在 `{ ... }` 锁外执行？** 只在出队瞬间持锁，执行放锁外，避免单个长任务卡死全部入队与领活（见 [17.2 知识点6](./note_17_2_sharing_data_between_threads.md#id6)）。
+  - **为什么 `cv.notify_one()` 放在解锁之后？** 先释放 `mtx` 再唤醒，防止工作线程醒来立刻撞上未释放的锁再次阻塞。
+  - **人话意象**：`shared_ptr` 像给绝版原件办了“公证委托书”，谁拿到委托书都能去盖章生效，因此能装进要求“必须能复印”的 `std::function`。
+
+**注意点**
+
+> ⚠️ **生产落地补齐两道防线**：
+> - 关池后若仍可能并发调 `enqueue()`，须在持锁处检查 `if (stop) throw std::runtime_error(...)`。
+> - 构造函数启线程同样建议参照 [知识点1](#id1) 包上 `try/catch` 异常兜底。
+
+---
+
+<a id="id4"></a>
+## ✅ 知识点4: 等待依赖任务的致命陷阱：线程池死锁与 run\_pending\_task() 解法
+
+前面的线程池跑彼此独立的任务顺风顺水。但如果任务之间有了**父等子依赖**——比如并行快速排序里，池中工作线程把左半段再次 `submit()` 给**同一个线程池**，再调 `future.get()` 等结果，为什么程序会毫无征兆地彻底卡死？
+
+**理论**
+
+- **一句话结论**：固定线程池里，若所有工作线程都作为父任务阻塞在 `future.get()` 上，队列里的子任务就无人执行，酿成**线程池死锁（线程饥饿死锁）**。
+  - 解法是让等待中的线程不断调用 **`run_pending_task()`** 下场帮跑队列里的积压任务！
+- **推演崩溃现场：为什么 4 个线程会活活等死？（Williams §9.1.3）**
+  - 假设线程池只有 4 个工作线程；递归任务不断往**同一个** `work_queue` 里 `submit()` 子任务。
+  - 很快，4 个工作线程**全部**卡在各自的 `new_lower.get()` 上干等左半段算完。
+  - 而左半段子任务全排在 `work_queue` 里，**池子里已没有第 5 个空闲线程去取它们运行**！
+  - 结果：线程等子任务出结果，子任务等线程来执行，形成闭环**永久死锁**！
+- **为什么之前用 `std::async` 跑并行快排没死锁？**
+  - `std::async` 默认策略允许标准库按需增开线程，或在 `get()` 时把延迟任务（`deferred`）就地直接跑掉（见 [17.4 知识点2](./note_17_4_asynchronous_tasks_and_futures.md#id2)）。
+  - 固定线程池把线程上限封死了，一旦全员阻塞在 `get()` 就谁也动弹不得。
+- **解法：与其干占着线程空等，不如自己下场帮忙——`run_pending_task()`（Williams 清单 9.4–9.5）**
+  - 把工作线程原本的“弹一个任务跑，没活就 `yield()`”抽成公开成员函数 `pool.run_pending_task()`。
+  - 等待 `new_lower` 时不再死堵 `get()`，而是用 0 超时非阻塞探测 `new_lower.wait_for(0s) == timeout`：
+    - 只要子任务还没完，当前线程就循环调 `pool.run_pending_task()` 消费队列里的其他待跑任务。
+  - **效果**：等待中的线程主动把积压子任务一个个消化推进，直到 `new_lower` 就绪、死锁自然打破！
+
+**示例/实践**
+
+对比“直接死等 `get()` 酿成线程池死锁”与“`run_pending_task()` 边等边干活打破死锁”：
+
+```mermaid
+flowchart LR
+    subgraph Deadlock["直接 future.get() -> 线程池死锁"]
+        D1["4 个工作线程全部阻塞在 get()"] -->|"死等结果"| D2["work_queue 积压子任务"]
+        D2 -->|"0 个空闲线程来取"| D1
+    end
+    subgraph Solved["wait_for(0s) + run_pending_task() -> 打破死锁"]
+        S1["等待中的工作线程探测 timeout"] -->|"下场调 run_pending_task()"| S2["从 work_queue 取出子任务执行"]
+        S2 -->|"推进积压任务"| S3["new_lower 就绪 -> 安全 get()"]
+    end
+```
+
+`run_pending_task()` 与并行快排中的无死锁等待循环（由 Williams 清单 9.4、9.5 简化，已修正原中文版清单 9.5 误多 `!` 的印刷错误）：
+
+```cpp
+void thread_pool::run_pending_task() {
+    function_wrapper task;
+    if (work_queue.try_pop(task)) task();
+    else std::this_thread::yield();
+}
+
+// 并行快排 do_sort() 中提交左半段子任务并无死锁等待：
+std::future<std::list<T>> new_lower =
+    pool.submit(std::bind(&sorter::do_sort, this, std::move(new_lower_chunk)));
+std::list<T> new_higher(do_sort(chunk_data));
+result.splice(result.end(), new_higher);
+while (new_lower.wait_for(std::chrono::seconds(0)) == std::future_status::timeout) {
+    pool.run_pending_task();
+}
+result.splice(result.begin(), new_lower.get());
+```
+
+- **外部符号与参数说明**：
+  - `work_queue` / `task`：线程池的 `threadsafe_queue<function_wrapper>` 成员与临时出队变量。
+  - `T` / `sorter::do_sort` / `this` / `pool`：待排元素类型、快排器结构体 `sorter<T>` 的递归成员函数、当前对象指针及其持有的 `thread_pool`。
+  - `chunk_data` / `new_lower_chunk`：按中轴划分后的右半段输入与左半段输入（用 `std::move` 移交免拷贝）。
+  - `new_higher` / `result`：当前线程同步排好的右半段链表，以及拼装最终结果的 `std::list<T>`。
+  - `new_lower`：代表左半段异步排序结果的 `std::future<std::list<T>>`。
+- **核心判断行拆解**：
+  - `new_lower.wait_for(std::chrono::seconds(0)) == std::future_status::timeout`：0 秒等待只做瞬时探查，不睡眠；超时就帮跑一个任务。
+    - 切记：**绝不能**在 `new_lower` 前多加 `!`，否则既编译失败又逻辑反转。
+  - 循环退出说明 `new_lower` 已就绪，立刻 `new_lower.get()` 取回左半段并 `splice` 拼到 `result` 头部。
+
+**注意点**
+
+> ⚠️ **留心 `run_pending_task()` 的两个代价**：
+> - `run_pending_task()` 在当前调用栈上嵌套执行其他任务，依赖链过深会增大**调用栈深度**风险。
+> - 每次子任务 `submit()` 与 `run_pending_task()` 都在猛戳同一把全局队列，多核一多会堵成单车道——下一节拆掉它。
+
+---
+
+<a id="id5"></a>
+## ✅ 知识点5: 告别单全局队列热点：用 thread\_local 本地队列消灭锁竞争与缓存乒乓
+
+`run_pending_task()` 解决了依赖死锁，但把核心从 4 核加到 16 核时，吞吐反而停滞甚至倒退——所有线程的 `submit()` 和 `run_pending_task()` 全挤在同一个全局队列里抢食，该怎么把大家彻底分流？
+
+**理论**
+
+- **一句话结论**：给每个工作线程配一条专属 **`thread_local` 本地普通队列**，池内子任务优先自产自销、**完全不加锁**，大幅消灭全局队列的锁竞争与**缓存乒乓（cache ping-pong）**。
+- **为什么单全局队列撑不起多核？（Williams §9.1.4）**
+  - 外部提交、池内子任务提交、所有工作线程领活，全部挤在同一个全局 `pool_work_queue`。
+  - 核数一多，线程排队抢同一把队列锁，多核并发被迫退化成串行。
+  - **关键追问：换成无锁全局队列不就行了吗？**
+    - 还是不够！即便摘掉锁，16 个核高频原子修改同一队头/队尾缓存行，依然触发剧烈的**缓存乒乓**（见 [17.8 知识点3](./note_17_8_designing_concurrent_code_and_performance.md#id3)），性能照样被拖垮。
+- **设计精要：用 `thread_local std::unique_ptr<std::queue<function_wrapper>>` 分流（Williams 清单 9.6）**
+  - **疑问 1：为什么本地队列用普通 `std::queue`，一把锁都不用加？**
+    - 因为此刻这条队列**只被所属工作线程自己读写**，不存在跨线程并发，做到零锁开销、零缓存乒乓！
+  - **疑问 2：为什么外面套 `std::unique_ptr`，而不直接声明 `thread_local std::queue`？**
+    - **精准区分池内线程 vs 外部线程**：只有 `worker_thread()` 启动时才 `reset(new local_queue_type)` 建队列。
+      - 外部主线程的指针始终是 `nullptr`，不会白建一个没人消费的私有队列！
+    - **自动清理**：工作线程退出时，`unique_ptr` 随 `thread_local` 析构自动释放内存（见 [17.1 知识点8](./note_17_1_thread_management.md#id8)）。
+  - **两级分流规则**：
+    - `submit()`：查 `if (local_work_queue)` —— 池内线程把子任务推进**自己本地队列**；外部线程推进**全局队列**。
+    - `run_pending_task()`：先看**本地队列**，本地空了再从**全局队列** `try_pop`，都空再 `yield()`。
+- **新痛点立刻暴露（负载不均，引出下一节工作窃取）**
+  - 跑并行快排时，主线程只往全局队列丢了 **1 个**初始大任务。
+  - 1 号工作线程领走后，递归拆出的所有子任务统统塞进了**1 号自己的本地队列**！
+  - 结果：**1 号线程本地队列堆成山、单核干完全部活，其余工作线程本地和全局全空，集体围观摸鱼！**
+
+**示例/实践**
+
+本地队列声明、提交分流与两级取任务核心实现（由 Williams 清单 9.6 简化，补全原书漏掉的 `std::move(f)`）：
+
+```cpp
+typedef std::queue<function_wrapper> local_queue_type;
+static thread_local std::unique_ptr<local_queue_type> local_work_queue;
+
+// 1. submit()：池内线程进本地队列，外部线程进全局队列
+template<typename F>
+std::future<typename std::result_of<F()>::type> submit(F f) {
+    typedef typename std::result_of<F()>::type result_type;
+    std::packaged_task<result_type()> task(std::move(f));
+    std::future<result_type> res(task.get_future());
+    if (local_work_queue) local_work_queue->push(std::move(task));
+    else pool_work_queue.push(std::move(task));
+    return res;
+}
+
+// 2. run_pending_task()：先本地后全局
+if (local_work_queue && !local_work_queue->empty()) {
+    task = std::move(local_work_queue->front());
+    local_work_queue->pop();
+    task();
+} else if (pool_work_queue.try_pop(task)) {
+    task();
+} else {
+    std::this_thread::yield();
+}
+```
+
+- **外部上下文与符号说明**：
+  - `local_queue_type` / `local_work_queue`：本地普通队列别名与类的静态线程局部指针，仅在 `worker_thread()` 入口 `reset(new local_queue_type)` 后非空。
+  - `pool_work_queue`：全局 `threadsafe_queue<function_wrapper>`，专门承接外部线程提交的任务。
+  - `F` / `f` / `result_type` / `res`：第 1 段里的无参任务类型、返回值别名与返回给调用者的 `std::future<result_type>`。
+  - `task`：第 1 段是待入队的 `packaged_task`，第 2 段是 `run_pending_task()` 出队承接用的局部 `function_wrapper`。
+- **核心细节拆解**：
+  - `if (local_work_queue)`：一举两得——既防空指针解引用，又精准识别当前是不是池内工作线程。
+  - `std::move(local_work_queue->front())`：`function_wrapper` 不可拷贝，出队时必须先移动走再 `pop()`。
+
+**注意点**
+
+> ⚠️ **两个 C++11 工程细节**：
+> - 类的 `static thread_local` 成员必须在类外单独定义，否则链接报错。
+> - `static` 成员属于整个类而非单个实例，多实例共存时会串用本地队列——实战常用于单例池或改由对象持有。
+
+---
+
+<a id="id6"></a>
+## ✅ 知识点6: 工作窃取 (Work Stealing)：自己队头 LIFO 吃热缓存，空闲线程队尾 FIFO 偷大块
+
+上一节给每个线程配了本地队列，却酿成“1 号线程累死、其余线程摸鱼”的严重负载不均。既然 1 号线程手里攒着一堆干不完的子任务，怎么让闲着的工作线程安全地**过来偷活干**，而且越偷越快、尽量不撞车？
+
+**理论**
+
+- **一句话结论**：把各线程本地队列升级为线程池统一登记的双端队列（`work_stealing_queue`），遵循**“自己队头 LIFO 推/取、空闲线程队尾 FIFO 偷”**。
+  - 配合**三级取任务 + 环状偏移扫描**，同时吃满本地热缓存、降低冲突并均衡多核负载。
+- **架构升级：为什么本地队列要改由线程池统一持有？（Williams §9.1.5）**
+  - 队列若藏在 `thread_local unique_ptr` 里，别人拿不到指针根本没法偷！
+  - 因此改由线程池维护 `std::vector<std::unique_ptr<work_stealing_queue>> queues;`。
+    - 每个工作线程启动时领到编号 `my_index`，在 `thread_local` 里缓存原始指针 `queues[my_index].get()` 以便快速直达。
+  - **为什么底层换成 `std::deque` 并加 `std::mutex`？**
+    - 允许跨线程偷任务后，必须加同步保护不变量；因为窃取是**低频事件**，单队列独立 `mutex` 竞争远小于全局队列。
+    - 工业级调度器还可进一步换细粒度锁或无锁双端队列（见 [17.7 知识点2](./note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2)，Meyers Item 35 亦指出工业运行时普遍采用工作窃取）。
+- **面试核心必答：为什么自己从队头 LIFO，别人从队尾 FIFO 偷？**
+  - **操作方向**：
+    - **本线程（队头 LIFO）**：`push()` 用 `push_front()`、`try_pop()` 用 `front()/pop_front()`，像栈一样后进先出。
+    - **空闲窃贼（队尾 FIFO）**：`try_steal()` 用 `back()/pop_back()`，专从队列尾巴偷走最早任务。
+  - **四大赢面（条条直击多核性能本质）**：
+    1. **吃透本核 L1/L2 热缓存**：刚拆出的最新子任务（如 `T4`）数据还热乎地躺在本核缓存里，自己立刻从队头弹出来算，命中率最高！
+    2. **头尾分离降低冲突**：自己动队头、窃贼动队尾；换用细粒度或无锁实现时，元素 ≥ 2 个甚至可**零冲突并发**！
+    3. **一偷就偷大块任务，少偷几次**：分治算法中沉在队尾的最早任务（`T1`）粒度最大，空闲线程偷走一大块回去又能自己拆出一串子任务，无需频频来抢！
+    4. **减少挂起任务数与栈深**：深度优先消化最新子任务，更快满足等待中的上层父任务，压缩活跃任务堆积。
+- **三级取任务优先级 + 环状偏移防扎堆（Williams 清单 9.8）**
+  - `run_pending_task()` 按顺序领活：**① 自己本地队头 → ② 全局队列 `pool_work_queue` → ③ 偷其他线程队尾** → 都空再 `yield()`。
+  - **为什么窃取下标写 `(my_index + i + 1) % queues.size()` 而不从 `0` 开始？**
+    - 如果所有空闲线程都从 `queues[0]` 扫起，0 号线程的队列锁瞬间被踩爆！
+    - 从**自己下一号邻居**开始环状轮询，把窃取请求均匀打散。
+
+**示例/实践**
+
+高清对比图：单全局队列锁竞争/缓存乒乓瓶颈 vs 全局队列 + 本地双端队列 + 工作窃取（注意 Worker 1 队头 LIFO 弹最新 `T4`，空闲 Worker 3 从队尾 FIFO 偷走最早大块 `T1`）：
+
+![线程池任务队列演进：单全局队列抢锁 vs 本地双端队列 + 工作窃取](images/thread_pool_work_stealing.png)
+
+基于 `std::deque` 的可窃取队列核心实现（由 Williams 清单 9.7 简化）：
+
+```cpp
+class work_stealing_queue {
+    std::deque<function_wrapper> the_queue;
+    mutable std::mutex the_mutex;
+public:
+    void push(function_wrapper data) {
+        std::lock_guard<std::mutex> lk(the_mutex);
+        the_queue.push_front(std::move(data));
+    }
+    bool try_pop(function_wrapper& res) {
+        std::lock_guard<std::mutex> lk(the_mutex);
+        if (the_queue.empty()) return false;
+        res = std::move(the_queue.front());
+        the_queue.pop_front();
+        return true;
+    }
+    bool try_steal(function_wrapper& res) {
+        std::lock_guard<std::mutex> lk(the_mutex);
+        if (the_queue.empty()) return false;
+        res = std::move(the_queue.back());
+        the_queue.pop_back();
+        return true;
+    }
+};
+```
+
+线程池三级取任务与环状偏移窃取核心片段（Williams 清单 9.8 精简）：
+
+```cpp
+bool pop_task_from_other_thread_queue(function_wrapper& task) {
+    for (unsigned i = 0; i < queues.size(); ++i) {
+        unsigned const index = (my_index + i + 1) % queues.size();
+        if (queues[index]->try_steal(task)) return true;
+    }
+    return false;
+}
+// run_pending_task() 三级优先级：本地队头 -> 全局队列 -> 偷别人队尾
+if (pop_task_from_local_queue(task) ||
+    pop_task_from_pool_queue(task) ||
+    pop_task_from_other_thread_queue(task)) {
+    task();
+} else {
+    std::this_thread::yield();
+}
+```
+
+- **外部符号与成员说明**：
+  - `the_queue` / `the_mutex` / `lk`：单个工作线程的双端任务队列、保护锁及 RAII 锁守卫（类本身禁用拷贝）。
+  - `data` / `res` / `task`：分别是要压入的新任务、`try_pop`/`try_steal` 的输出承接参数、以及 `run_pending_task()` 中的局部 `function_wrapper`。
+  - `queues`：线程池成员 `std::vector<std::unique_ptr<work_stealing_queue>>`，统一持有各线程队列。
+  - `my_index` / `index`：当前线程的 `thread_local` 下标（外部默认 `0`）与环状扫描目标下标。
+  - `pop_task_from_local_queue` / `pop_task_from_pool_queue`：辅助函数，先判空试弹本地队头，失败再试弹全局队列。
+- **核心运算拆解**：
+  - `push_front` / `front` + `pop_front`：把左侧队头当栈用，让本线程永远先算最热的新任务。
+  - `back` + `pop_back`：把右侧队尾留给窃贼，偷走最早的大块任务且避开队头。
+  - `(my_index + i + 1) % queues.size()`：从下一号邻居起绕圈扫描全部队列，防止全员扎堆冲向 `queues[0]`。
+
+**注意点**
+
+> ⚠️ **避坑（原书清单 9.8 著名并发 BUG！）**：线程池构造函数**绝对不能**在同一个 `for` 循环里边 `queues.push_back(...)` 边 `threads.push_back(...)`！
+> - 原因：早启动的工作线程会立刻进 `pop_task_from_other_thread_queue()` 读 `queues`，此时主线程继续 `push_back` 可能触发 `vector` 扩容重分配，导致数据竞争崩溃！
+> - **正确做法**：拆成**两个 `for` 循环**——先建满全部 `queues`，再启动全部 `threads`！
+>
+> 💡 若池中任务经常阻塞在 I/O 或锁上，固定线程数仍可能让 CPU 闲置，生产级线程池还需支持**动态扩缩容**（Williams §9.1.5 尾注）。
+
+---
+
+<a id="id7"></a>
+## ✅ 知识点7: 协作式线程中断：为什么不能强杀线程，以及 interruptible\_thread 安全退出链路
+
+前面六节讲透了怎么用线程池管好并发任务；现在换到高级线程管理的另一大需求——一个后台线程要跑很久（比如扫描磁盘），用户点“取消”或程序要退出，为什么 C++ 不直接提供一个 `t.kill()` 一刀干掉它，而是必须自己搭一套“协作式中断”？
+
+**理论**
+
+- **一句话结论**：强杀线程会跳过**栈回溯（stack unwinding）**，把锁永远锁死、资源泄露且破坏数据不变量。
+  - 因此 C++ 坚持**协作式中断（cooperative interruption）**：外部只举停止旗，目标线程在安全断点自查并抛专用异常优雅收尾。
+- **为什么 C++11 坚决不提供强杀线程 API？（Williams §9.2，Meyers Item 37）**
+  - 一刀强杀会让线程在任意指令处戛然而止，**所有局部对象的析构函数都不执行**，直接酿成三重灾难：
+    1. 正持有的 `std::mutex` 永远不解锁 → 其他线程瞬间永久死锁；
+    2. 局部文件句柄、堆内存全部泄露；
+    3. 改到一半的共享数据结构不变量彻底烂掉！
+  - Meyers Item 37 同样明确指出 C++11 无内置可中断线程，须靠协作信号让后台线程提前返回，并直接指向 Williams §9.2。
+- **三件套协作机制全链路（Williams §9.2.1–§9.2.2、§9.2.6，清单 9.9）**
+  1. **`thread_local interrupt_flag this_thread_interrupt_flag;`**
+     - 每个线程独享一份中断标志；无论调用栈多深，都能直接无参调用 `interruption_point()` 自查，无需层层透传标志参数。
+  2. **`std::promise<interrupt_flag*>` 启动握手（怎么把新线程局部地址传出来？）**
+     - **直觉难题**：主线程调 `interrupt()` 必须拿到新线程那个 `thread_local` 标志的地址，可线程未启动前这个地址还不存在！
+     - **解法**：构造函数里建局部 `std::promise<interrupt_flag*> p`，新线程先 `p.set_value(&this_thread_interrupt_flag)` 再跑 `f()`。
+       - 主线程在构造函数末尾 `flag = p.get_future().get()` 等拿稳地址再返回（见 [17.4 知识点5](./note_17_4_asynchronous_tasks_and_futures.md#id5)）。
+     - **为什么按引用捕获局部 `&p` 绝不悬空？** 构造函数必等新线程执行完 `set_value`、`get()` 返回后才退出，此后新线程不再碰 `p`！
+  3. **抛专用异常 `thread_interrupted` + 顶层 `catch` 兜底**
+     - `interruption_point()` 查到 `is_set()` 为真就 `throw thread_interrupted();`，借用正常**栈回溯**自动解锁并释放 RAII 资源！
+     - **致命防线（Williams §9.2.6）**：任何未捕获异常逃出 `std::thread` 入口函数，都会触发 **`std::terminate()`** 杀掉整个进程（见 [17.1 知识点6](./note_17_1_thread_management.md#id6)）！
+     - 因此入口 lambda 必须包一层 `try { f(); } catch (thread_interrupted const&) {}` 把中断异常安静吞掉，让线程体面结束。
+     - 业务代码也可在中间层主动 `catch (thread_interrupted&)`，做专项清理或仅放弃当前子任务后继续跑下一项。
+- **应用退出时关停多个后台线程的提速技巧（Williams §9.2.7，清单 9.13）**
+  - **先循环对全部线程调 `interrupt()`，再开第二个循环逐个 `join()`**，绝不“中断一个就等一个”！
+  - 原因：线程被中断后还要跑到断点并做栈回溯清理；全员先广播中断，才能让所有线程**并发**收尾，大幅缩短退出耗时。
+
+**示例/实践**
+
+协作式线程中断的完整握手与安全退出时序：
+
+```mermaid
+sequenceDiagram
+    participant M as 主线程
+    participant W as 新工作线程
+    M->>W: 构造时建 promise p 并启动线程
+    W->>M: p.set_value(&this_thread_interrupt_flag)
+    M->>M: flag = p.get_future().get() 拿稳地址
+    M->>W: 运行中调用 interrupt() -> flag->set()
+    W->>W: 跑到 interruption_point() 抛 thread_interrupted
+    W->>W: 栈回溯自动解锁与析构局部 RAII 资源
+    W->>W: 顶层 catch(thread_interrupted const&) 安静退出
+```
+
+`interruptible_thread` 启动握手、顶层防崩溃兜底与断点检查核心实现（由 Williams 清单 9.9 与 §9.2.2/§9.2.6 整合）：
+
+```cpp
+struct thread_interrupted : std::exception {};
+thread_local interrupt_flag this_thread_interrupt_flag;
+
+void interruption_point() {
+    if (this_thread_interrupt_flag.is_set()) throw thread_interrupted();
+}
+
+class interruptible_thread {
+    std::thread internal_thread;
+    interrupt_flag* flag;
+public:
+    template<typename FunctionType>
+    explicit interruptible_thread(FunctionType f) : flag(nullptr) {
+        std::promise<interrupt_flag*> p;
+        internal_thread = std::thread([f, &p] {
+            p.set_value(&this_thread_interrupt_flag);
+            try { f(); } catch (thread_interrupted const&) {}
+        });
+        flag = p.get_future().get();
+    }
+    void interrupt() { if (flag) flag->set(); }
+};
+```
+
+- **外部类型与成员说明**：
+  - `interrupt_flag`：封装 `std::atomic<bool>` 的中断标志类，提供 `set()`（原子置 `true`）与 `is_set()`（原子读取）。
+  - `thread_interrupted`：继承自 `std::exception` 的轻量空异常，专用于触发栈回溯并区分业务异常。
+  - `internal_thread` / `flag` / `p`：底层 `std::thread`、主线程保存的指向新线程局部标志的指针、以及构造函数内用于传递地址的局部 `std::promise<interrupt_flag*>`。
+  - `FunctionType` / `f`：用户传入的后台无参可调用对象。
+- **关键执行细节拆解**：
+  - `try { f(); } catch (thread_interrupted const&) {}`：只吞掉主动发起的中断异常；若 `f()` 抛出其他未处理 Bug 异常，仍按 C++ 规则触发 `std::terminate()` 暴露问题。
+  - 业务循环在安全位置放一行 `interruption_point();`（如每处理完一个文件块前），即可随时响应外部的 `interrupt()`。
+
+**注意点**
+
+> ⚠️ **悬空指针提醒（Williams §9.2.1）**：
+> - 若后台线程已自然结束或被 `detach()`，其 `thread_local` 随之销毁，主线程手里的 `flag` 会变悬空指针。
+> - 工程落地须在线程退出前同步置空 `flag`，或约定仅在 `join()` 前允许调 `interrupt()`。
+
+---
+
+<a id="id8"></a>
+## ✅ 知识点8: 中断沉睡中的阻塞等待：条件变量的竞态缝隙与 condition\_variable\_any 根治方案
+
+上一节的 `interruption_point()` 只有在线程**正在运行**时才会被执行到。可后台线程大半辈子都沉睡在 `cv.wait()` 里等新活来——它连醒都醒不过来，压根跑不到 `interruption_point()`，怎么把睡死在条件变量里的线程安全叫醒并中断？
+
+**理论**
+
+- **一句话结论**：唤醒沉睡线程须让 `interrupt_flag` 记下它正等的条件变量并调 **`notify_all()`**。
+  - 普通 `std::condition_variable` 存在“查标志到入睡间**错过通知**”的竞态缝隙，只能靠短超时轮询妥协；换 **`std::condition_variable_any` 配自定义锁**才能把缝隙彻底焊死。
+- **第一步直觉：记下 `&cv` 并通知——为什么必须 `notify_all()` 而非 `notify_one()`？（Williams §9.2.3）**
+  - 同一个 `cv` 上可能睡着多个线程；`notify_one()` 可能叫醒了无关队友，**真正要被中断的线程继续长睡不醒**！
+  - 改用 `notify_all()` 确保目标线程必醒；其余无关线程按条件变量谓词循环当成**虚假唤醒**继续睡即可（见 [17.3 知识点5](./note_17_3_condition_variables.md#id5)、[知识点7](./note_17_3_condition_variables.md#id7)）。
+- **朴素实现的两大致命坑（Williams 清单 9.10）**
+  1. **异常泄露野指针**：若 `cv.wait(lk)` 抛异常，后面的 `clear_condition_variable()` 会被跳过，`thread_cond` 残留野指针。
+     - 解法：用 **RAII 守卫 `clear_cv_on_destruct`** 在栈展开析构时自动清零。
+  2. **最隐蔽的竞态缝隙（错过中断通知）**：
+     - 等待线程依次做：① 查 `interruption_point()`（`false`）→ ② 登记 `thread_cond = &cv` → **[致命缝隙]** → ③ 进 `cv.wait(lk)` 睡觉。
+     - 若中断线程恰好在 **[致命缝隙]** 跑完 `flag = true` 和 `cv.notify_all()`，通知直接打空！等待线程随后踏进 `cv.wait(lk)`，**顶着 `flag == true` 永远睡死**！
+     - **反问 1：进 `wait` 前再查一次 `interruption_point()` 行吗？** 不行！两行之间依然不原子，缝隙变窄但永远存在。
+     - **反问 2：让 `set()` 先锁住用户互斥锁 `lk` 再改标志行吗？** 绝对不行！中断线程不知用户锁顺序（易**死锁**），也不知用户互斥量生命周期（易访问已销毁锁）。
+- **两条真正可用的解法对照（Williams 清单 9.11–9.12，§9.2.5）**
+
+| 方案 | 核心做法 | 优点 | 代价 / 适用边界 |
+|---|---|---|---|
+| **方案 A：`condition_variable` + 短超时（清单 9.11）** | 用内部 `set_clear_mutex` 保护 `thread_cond` 指针；在 `while (!is_set() && !pred())` 里改用 **`cv.wait_for(lk, 1ms)`** | 即使通知打空，最多等 1 个超时周期也能醒来发现中断；**同样是 `future::wait_for` 等其他阻塞调用的唯一通用兜底（§9.2.5）** | 周期性定时唤醒带来额外谓词检查与切换开销，且实际最短延时受 OS 时钟滴答精度限制（如 15ms） |
+| **方案 B：`condition_variable_any` + `custom_lock`（清单 9.12，根治！）** | `condition_variable_any` 支持任意锁类型 → 自定义 `custom_lock` **同时锁住内部 `set_clear_mutex` 与用户锁 `lk`**，持内部锁查完中断再进 `cv.wait(cl)` | **彻底焊死竞态缝隙！100% 零错过通知、零无效定时轮询** | `condition_variable_any` 比 `condition_variable` 略重一些 |
+
+- **拆透 `custom_lock` 为什么能把缝隙 100% 焊死？（两步铁证）**
+  1. `custom_lock` 构造时锁住内部 `set_clear_mutex` 并登记 `thread_cond_any = &cv`，**在仍持锁状态下调 `interruption_point()`**。
+  2. 此时外部 `set()` 只有两种可能：
+     - **情况 1：`set()` 早一步拿过 `set_clear_mutex`** → 互斥锁同步保证它解锁前写的 `flag = true` 此处必然可见 → 立刻抛异常，根本不睡！
+     - **情况 2：`set()` 后到** → 它被**挡在 `set_clear_mutex` 门外**，直到 `cv.wait(cl)` 挂入等待队列并 `cl.unlock()` 放开两把锁后才冲进来 `notify_all()` → **100% 精准唤醒！**
+  3. 唤醒返回时，`cl.lock()` 用 **`std::lock(self->set_clear_mutex, lk)`** 防死锁重拿两把锁（见 [17.2 知识点5](./note_17_2_sharing_data_between_threads.md#id5)）。
+     - 退出作用域时 `~custom_lock()` 自动清零指针并解内部锁，天然异常安全！
+
+**示例/实践**
+
+对比“朴素 `cv.wait` 竞态缝隙打空通知”与“`custom_lock` 持 `set_clear_mutex` 焊死缝隙”：
+
+```mermaid
+sequenceDiagram
+    participant W as 等待线程
+    participant I as 中断线程 set()
+    Note over W,I: 朴素 cv.wait：存在竞态缝隙
+    W->>W: 1. 查 flag==false，登记 thread_cond
+    I->>W: 2. 缝隙内设 flag=true 并 notify_all（打空！）
+    W->>W: 3. 进入 cv.wait(lk) 带着 flag=true 永久睡死
+    Note over W,I: custom_lock + condition_variable_any：焊死缝隙
+    W->>W: 1. 锁 set_clear_mutex，登记 thread_cond_any
+    W->>W: 2. 持锁查 interruption_point() 为 false
+    I->>I: 3. set() 设 flag=true，但被挡在 set_clear_mutex 门外
+    W->>W: 4. cv.wait(cl) 挂入等待队列并 unlock 两把锁
+    I->>W: 5. 拿到 set_clear_mutex 立刻 notify_all（精准唤醒！）
+```
+
+`std::condition_variable_any` 配合 `custom_lock` 根治竞态缝隙的核心实现（由 Williams 清单 9.12 简化）：
+
+```cpp
+template<typename Lockable>
+void interrupt_flag::wait(std::condition_variable_any& cv, Lockable& lk) {
+    struct custom_lock {
+        interrupt_flag* self;
+        Lockable& lk;
+        custom_lock(interrupt_flag* s, std::condition_variable_any& c, Lockable& l)
+            : self(s), lk(l) {
+            self->set_clear_mutex.lock();
+            self->thread_cond_any = &c;
+        }
+        void unlock() { lk.unlock(); self->set_clear_mutex.unlock(); }
+        void lock() { std::lock(self->set_clear_mutex, lk); }
+        ~custom_lock() { self->thread_cond_any = nullptr; self->set_clear_mutex.unlock(); }
+    };
+    custom_lock cl(this, cv, lk);
+    interruption_point();
+    cv.wait(cl);
+    interruption_point();
+}
+```
+
+- **成员与参数说明**：
+  - `cv` / `Lockable` / `lk`：用户等待的 `std::condition_variable_any` 与任意已加锁对象（如 `std::unique_lock<std::mutex>`）。
+  - `self`（由 `s` 传入 `this`）：当前线程的 `interrupt_flag`，内含门闩锁 `set_clear_mutex` 与指针 `thread_cond_any`。
+  - `c` / `l`：分别为传入 `custom_lock` 构造函数的条件变量 `cv` 与用户锁 `lk`。
+  - `cl`：局部自定义锁，把“用户锁 `lk` + 内部锁 `set_clear_mutex`”捆成一把联合锁交给 `cv.wait(cl)` 管理。
+- **关键方法拆解**：
+  - `custom_lock::unlock()`：`cv.wait(cl)` 把线程挂入等待态后自动调用，同时放开两把锁，让门外的 `set()` 进入并 `notify_all()`。
+  - `custom_lock::lock()`：唤醒返回前由 `cv.wait(cl)` 自动调用，用 `std::lock(...)` 防死锁地重新锁回两把锁。
+  - 末尾 `interruption_point()`：醒来立刻查是否被中断；若是则抛 `thread_interrupted`，由 `~custom_lock()` 自动清零并解内部锁。
+
+**注意点**
+
+> 💡 **如何中断 `std::future::wait()` 等其他无法接管内部锁的阻塞调用？（Williams §9.2.5）**
+> - 只能退回方案 A 的短超时循环兜底（`uf` 为待等待的 `std::future<T>&`）：
+>   ```cpp
+>   while (!this_thread_interrupt_flag.is_set()) {
+>       if (uf.wait_for(std::chrono::milliseconds(1)) == std::future_status::ready)
+>           break;
+>   }
+>   interruption_point();
+>   ```
+> - 注意 `future::wait_for` **不接收锁参数**，只传时长；每次最多等 1 个超时周期（或 1 个 OS 时钟滴答）即可响应中断。
+
+---
+
+## 🔑 核心要点总结
+
+1. **线程池基础防线**：成员严守 `done → work_queue → threads → joiner` 顺序防析构崩溃；构造启线程须 `try/catch` 置 `done = true` 防异常死等。
+2. **返回 `future` 双路线**：`packaged_task` 不可拷贝，可用只移动 **`function_wrapper`**，或面试通用 **`shared_ptr` + 变参 `bind` + CV 睡眠关池**。
+3. **打破线程池死锁**：固定池中父任务直调 `future.get()` 等子任务会饿死全部线程；改用 **`wait_for(0s)` + `run_pending_task()`** 下场帮跑。
+4. **多核高并发演进**：全局队列易**缓存乒乓**；先用 **`thread_local` 本地队列**降竞争，再上**工作窃取**（头 LIFO 吃热缓存、尾 FIFO 偷大块、先建满队列再启线程）。
+5. **协作式中断与唤醒阻塞**：严禁强杀线程；靠 `promise` 握手传标志 + 抛异常顶层接安全退出，靠 **`condition_variable_any` 联锁**焊死唤醒缝隙。
+
+## 📌 考试速记版
+
+| 常见提问 | 回答要点 |
+|---|---|
+| 线程池成员声明顺序有什么铁律？写反会怎样？ | **`done` → `work_queue` → `threads` → `joiner`**（线程与汇合守卫放最后）；析构逆序执行，写反会先毁队列再停线程导致悬空崩溃 |
+| 线程池构造函数启线程抛异常为什么也要 `try/catch` 设 `done = true`？ | 构造抛异常时**析构函数不会运行**，但已构造的 `joiner` 仍会析构去 `join()`；不设 `done = true` 会死等已启动线程永远不退出 |
+| 为什么不能直接把 `std::packaged_task` 放进 `std::function<void()>` 队列？怎么解决？ | `packaged_task` **只移动不可拷贝**，而 `std::function` 要求可拷贝构造；解法：① 自写基于 `unique_ptr<impl_base>` 的只移动 **`function_wrapper`**；② 用 **`shared_ptr<packaged_task>`** 包一层再被 lambda 捕获 |
+| `submit()` 里 `get_future()` 和 `push(std::move(task))` 顺序能反吗？ | **不能！** `std::move(task)` 后对象已被掏空，再调 `get_future()` 直接抛异常 |
+| 什么是线程池死锁？怎么解决？ | 池内任务向**同一个线程池**提交子任务并阻塞在 `future.get()`，所有工作线程全占满干等、无人消费队列子任务；解法：用 `wait_for(0s)` 轮询 + **`run_pending_task()`** 下场帮跑其他任务 |
+| 单全局队列换成无锁队列就能解决多核扩展问题吗？ | **不能！** 虽无锁阻塞，但多核高频抢改同一队头/队尾仍会触发剧烈**缓存乒乓**；需给每线程配本地队列 |
+| 为什么工作窃取要“自己队头 LIFO、别人队尾 FIFO 偷”？ | ① 自己弹最新任务吃透 **L1/L2 热缓存**且降活跃任务数；② **头尾分离**降低与窃贼冲突；③ 队尾是最早压入的**大块任务**，偷一次够干很久；④ 环状偏移 `(my_index+i+1)%N` 防止全冲向 0 号队列 |
+| 为什么 C++11 不提供强杀线程 API？协作式中断怎么做？ | 强杀跳过**栈回溯**，导致锁永不释放、资源泄露、数据破坏；协作式用 `thread_local interrupt_flag` + `promise` 握手传地址 + `interruption_point()` 抛 `thread_interrupted` 借栈回溯清理 + 线程入口顶层 `catch` 防 `std::terminate()` |
+| 关闭多个可中断后台线程怎么更快？ | **先循环对全部线程调 `interrupt()`，再第二个循环全部 `join()`**，让各线程并发跑到断点同时清理 |
+| 中断条件变量等待为什么必须 `notify_all()`？普通 `cv` 为什么会有竞态缝隙？ | 同一个 `cv` 可能睡着多个线程，`notify_one()` 可能叫错人；普通 `cv` 在“查中断标志”和“进 `wait()` 睡眠”之间无法原子加锁，通知可能打空导致永久睡死 |
+| 怎么解决条件变量中断的错过通知缝隙？ | ① `std::condition_variable` 妥协用 **`wait_for(1ms)` 短超时循环**（`future` 等阻塞调用同法兜底）；② 换 **`std::condition_variable_any` + `custom_lock`**，持内部 `set_clear_mutex` 查中断，等进入 `wait` 后才释放，彻底焊死缝隙 |
+
+**记忆口诀**：成员声明守卫压轴，构造异常先置停旗；`packaged_task` 只移不拷，擦除包装或套共享；父等子活防饿死，边等边跑救场忙；本地无锁去乒乓，头热自取尾偷大块；强杀毁栈绝不可，握手抛异顶层接；叫醒沉睡广播全，`cv_any` 联锁焊死缝。
+
+<!-- License for the accompanying book code excerpts by Anthony Williams.
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of
+the Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+-->
