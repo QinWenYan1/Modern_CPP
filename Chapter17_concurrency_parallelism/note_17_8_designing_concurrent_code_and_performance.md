@@ -443,7 +443,8 @@ void task() {
 }
 ```
 
-- **示意占位函数说明**：`task_complete()`、`do_next_operation()`、`perform_cleanup()` 为后台业务的示意函数，`post_gui_event(task_complete_evt)` 表示向界面线程的事件队列投递“任务已完成”消息。
+- **示意占位函数说明**：
+`task_complete()`、`do_next_operation()`、`perform_cleanup()` 为后台业务的示意函数，`post_gui_event(task_complete_evt)` 表示向界面线程的事件队列投递“任务已完成”消息。
 - **`task_cancelled` 为什么用 `std::atomic<bool>`**：GUI 线程改它、后台线程每步读它，用原子变量既无数据竞争，又无需为查一次标志去抢互斥锁。
 - **为什么 `task()` 要拆成 `do_next_operation()` 小步循环**：如果后台一口气闷头跑 10 秒不查标志，GUI 线程就算把 `task_cancelled` 设成 `true` 并 `join()`，还是得傻等 10 秒才停得下来！
 
@@ -471,6 +472,15 @@ void task() {
 | **手写分块版（清单 8.7）** | 提前按 `hardware_concurrency()` 算块数 + `packaged_task<void()>` + `join_threads` | 明确可控，直接一次切完连续大块 | 样板代码长；多处并发调用易超额认购 |
 | **`std::async` 递归版（清单 8.8）** | 区间长度 `≥ 2 * min_per_thread` 就对半切，左半给 `std::async`，右半当前线程递归 | **极简、天生异常安全**，由标准库调度防超额认购 | 依赖标准库 `std::async` 的调度质量 |
 
+- **为什么 `std::async` 版用“递归二分”，而不用 `for` 循环切块再逐个 `async`？（Williams §8.5.1）**
+  - **`for` 循环 + `vector<future>` 也能写且同样异常安全**，但递归二分有三大优势：
+    1. **不用提前猜该切几块**：
+        - 调用者不知道 `std::async` 底层会分几个线程；提前切太少吃不满多核，按 25 个全切碎又会造出庞大的 `vector<future>`。
+        - 递归二分在线程够用时由标准库直接同步算完整棵子树。
+    2. **省掉 `vector<future>` 与分块样板**：
+        - 每层只在栈上存 1 个 `first_half`，代码短一半，异常时靠栈展开自动等完。
+    3. **树形扇出启动更快**：
+        - `1 → 2 → 4 → 8` 多线程并行向下拆活，不必由主线程单手挨个启动全部任务。
 - **关键细节：返回类型是 `void`，为什么还要存 `std::future<void>` 并调 `.get()`？**
   - **为了把工作线程的异常传回主线程！** 哪怕 `for_each` 不返回计算结果，只要不调 `future.get()`，子线程里 `f` 抛出的异常就会被静默吞掉；调一次 `.get()` 既等它跑完，又把异常安全重抛出来。
 
