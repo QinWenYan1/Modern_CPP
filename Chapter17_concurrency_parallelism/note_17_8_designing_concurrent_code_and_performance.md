@@ -467,10 +467,10 @@ void task() {
   - 串行版严格按从头到尾顺序对每个元素调用 `f`；并行版**不保证执行顺序**，因此要求 `f` 对各元素的处理**互不依赖、无数据竞争**。
 - **两种实现路线对比（Williams 清单 8.7 vs 清单 8.8）**
 
-| 路线 | 做法 | 优点 | 缺点 |
-|---|---|---|---|
-| **手写分块版（清单 8.7）** | 提前按 `hardware_concurrency()` 算块数 + `packaged_task<void()>` + `join_threads` | 明确可控，直接一次切完连续大块 | 样板代码长；多处并发调用易超额认购 |
-| **`std::async` 递归版（清单 8.8）** | 区间长度 `≥ 2 * min_per_thread` 就对半切，左半给 `std::async`，右半当前线程递归 | **极简、天生异常安全**，由标准库调度防超额认购 | 依赖标准库 `std::async` 的调度质量 |
+  | 路线 | 做法 | 优点 | 缺点 |
+  |---|---|---|---|
+  | **手写分块版（清单 8.7）** | 提前按 `hardware_concurrency()` 算块数 + `packaged_task<void()>` + `join_threads` | 明确可控，直接一次切完连续大块 | 样板代码长；多处并发调用时各自按核数开满，易叠加超额认购（见[知识点2](#id2)） |
+  | **`std::async` 递归版（清单 8.8）** | 区间长度 `≥ 2 * min_per_thread` 就对半切，左半给 `std::async`，右半当前线程递归 | **极简、天生异常安全**，由标准库调度防超额认购 | 依赖标准库 `std::async` 的调度质量 |
 
 - **为什么 `std::async` 版用“递归二分”，而不用 `for` 循环切块再逐个 `async`？（Williams §8.5.1）**
   - **`for` 循环 + `vector<future>` 也能写且同样异常安全**，但递归二分有三大优势：
@@ -508,10 +508,16 @@ void parallel_for_each(Iterator first, Iterator last, Func f) {
 
 - **为什么阈值是 `2 * min_per_thread`（50）而不是 `min_per_thread`（25）**：保证对半切完后，左右两半各自至少还能分到 25 个元素，不至于切出一堆过碎的小任务白白增加调度开销。
 - **为什么右半边出错也不会泄漏左半边线程**：若 `parallel_for_each(mid, last, f)` 抛异常，栈展开销毁局部对象 `first_half`（来自 `std::async` 的 `future`），其析构函数会阻塞等左半边结束，安全收尾。
+- **`std::async` 本意是把控线程数的活甩给标准库运行时**：由它自己看核数、自己调度；线程够了就自动退化成同步执行（deferred）即可防止超额认购
+- 然而 **现实标准库的 `std::async` 坑（Meyers Item 35）**：
+  - Windows MSVC：底层真接了系统线程池，不写 `hardware_concurrency()` 也能防超额认购
+  - 而部分 GCC/Clang 实现默认仍直接裸开新线程。若在这些平台上拿百万级数据直接跑无深度限制的递归 `std::async`，反而会开爆线程引发超额认购甚至 `std::system_error`；跨平台生产代码应自行加递归深度上限，或统一交给 [17.9 线程池](./note_17_9_thread_pools_and_thread_interruption.md#id1)。
+
 
 **注意点**
 
 > ⚠️ 上面代码写了 `first + length / 2`，仅适用于随机访问迭代器（如 `vector`）；若要兼容 `list` 等前向迭代器，需改用 `std::advance(mid, length / 2)`（像清单 8.5 那样）。
+
 
 ---
 
