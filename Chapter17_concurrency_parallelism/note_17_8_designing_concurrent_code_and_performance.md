@@ -568,8 +568,12 @@ for (; (first != last) && !done.load(); ++first) {
 return last;                   // 没找到，或已被队友提前叫停
 ```
 
-- **变量含义**：`first`、`last` 是当前线程负责搜索的那一段子区间首尾迭代器，`match` 是要查找的目标值，`done` 是全体线程共享的 `std::atomic<bool>` 停止标志。
-- **传参注意**：把 `done` 传给子线程或 `std::async` 时必须用 **`std::ref(done)`** 按引用共享（`std::atomic` 不可拷贝，且大家必须看同一面旗子）。
+- **变量含义**：
+  - `first`、`last` 是当前线程负责搜索的那一段子区间首尾迭代器
+  - `match` 是要查找的目标值
+  - `done` 是全体线程共享的 `std::atomic<bool>` 停止标志
+- **传参注意**：
+  - 把 `done` 传给子线程或 `std::async` 时必须用 **`std::ref(done)`** 按引用共享（`std::atomic` 不可拷贝，且大家必须看同一面旗子）
 
 分块并行 `partial_sum` 的“先传末尾、再补块内”流水思路：
 
