@@ -31,19 +31,26 @@
   - 创建/销毁系统线程开销高，短任务还没算完，时间全耗在建线程上。
   - 任务一多会开爆线程数，触发 `std::system_error` 或严重**超额认购**（见 [17.8 知识点2](./note_17_8_designing_concurrent_code_and_performance.md#id2)）。
   - C++11 标准库未强制提供线程池，自行封装线程池正是直接使用 `std::thread` 的经典正当场景（Meyers Item 35）。
+- **最简线程池由哪 4 个核心零件组成？（先认零件，再看顺序）**
+  - `done`：退出开关（`std::atomic_bool`，初值 `false`）；工作线程一直跑 `while (!done)`，只有它变 `true` 线程才停。
+  - `work_queue`：线程安全任务队列（来自 [17.3 知识点6](./note_17_3_condition_variables.md#id6)、[17.7 知识点2](./note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2)），外部往里塞任务，工作线程非阻塞 `try_pop` 领活。
+  - `threads`：存放工作线程的容器（`std::vector<std::thread>`）。
+  - `joiner`：批量线程 RAII 守卫（`join_threads`，来自 [17.8 知识点6](./note_17_8_designing_concurrent_code_and_performance.md#id6)）；只保存 `threads` 的引用，**析构时自动把 `threads` 里所有可汇合线程挨个 `join()` 停稳**。
 - **四件套成员的声明顺序铁律（Williams §9.1.1，Meyers Item 37）**
   - C++ 类成员**按声明顺序构造，按严格逆序析构**，顺序绝不能颠倒：
-    - **声明 / 构造顺序（从上到下）**：1. `done`（停止标志）→ 2. `work_queue`（任务队列）→ 3. `threads`（工作线程组）→ 4. `joiner`（RAII 汇合守卫，放最后）。
+    - **声明 / 构造顺序（从上到下）**：1. `done` → 2. `work_queue` → 3. `threads` → 4. `joiner`（必须放最后）。
     - **正常析构顺序（严格逆序）**：`~thread_pool()` 先设 `done = true` → `~joiner()` 等全部线程停稳 → 毁 `threads` → 最后毁 `work_queue` 和 `done`。
   - **写反的后果**：若 `joiner` 排在 `work_queue` 或 `done` 前面，析构会**先删队列和标志再停线程**。
     - 仍在跑 `while (!done)` 和 `try_pop()` 的工作线程直接踩悬空内存，触发未定义行为崩溃！
 - **构造函数里为什么必须包 `try/catch(...)`？**
-  - **前提**：工作线程一启动就在循环里跑 `while (!done)`，只有把 `done` 置 `true` 它们才肯退出。
-  - **建线程中途抛异常的死锁链**（比如启动第 3 个线程失败）：
-    1. C++ 规定构造函数没跑完的对象不会调 `~thread_pool()` → 析构函数里的 `done = true` 没人执行（`done` 仍是 `false`）。
-    2. 但已构造完成的成员 `joiner` 仍会逆序析构，卡在 `join()` 死等前 2 个已启动的线程结束。
+  - **先看构造的两个阶段**：
+    1. **初始化列表**：`threads` 先默认建成一个**空 `vector`**（0 个线程），紧接着 **`joiner(threads)` 就已构造完成**。
+    2. **构造函数体 `{ }`** 里的 `for` 循环：这时才真正 `push_back` 逐个启动工作线程。
+  - **中途启动失败的死锁链**（比如建到第 3 个线程抛异常）：
+    1. 构造函数没跑完不会调 `~thread_pool()` → 析构里的 `done = true` 没人执行（`done` 仍是 `false`）。
+    2. 但阶段 1 已建好的 `joiner` 会**立刻逆序析构**，卡在 `join()` 死等前 2 个已启动的线程结束。
     3. 前 2 个线程见 `done == false` 死活不退，`joiner` 又死等它们退 → 程序永久挂死！
-  - **解法**：在 `catch(...)` 里先手动执行 `done = true;`，再 `throw;` 往外抛，让紧接着析构的 `joiner` 能顺利等停前 `k-1` 个线程。
+  - **解法**：用 `try/catch(...)` 包住启动循环，一旦抛异常先在 `catch` 里手动设 `done = true;`，再 `throw;` 往外抛，让紧接着析构的 `joiner` 顺利等停前 `k-1` 个线程。
 - **最简版的三大短板（推动后续逐级演进）**
   - `submit()` 返回 `void`：拿不到结果，也无法等待单个任务完成（见 [知识点2](#id2)）。
   - 队列空时 `yield()` 忙轮询：没活干也在反复抢锁空查，白白烧 CPU（见 [知识点3](#id3)）。
@@ -82,14 +89,10 @@ public:
 };
 ```
 
-- **外部依赖类型来源**：
-  - `threadsafe_queue`：线程安全队列（见 [17.3 知识点6](./note_17_3_condition_variables.md#id6)、[17.7 知识点2](./note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2)），`try_pop(task)` 非阻塞弹任务。
-  - `join_threads`：RAII 线程数组守卫（见 [17.8 知识点6](./note_17_8_designing_concurrent_code_and_performance.md#id6)），析构时对 `threads` 里每个可汇合线程调 `join()`。
-- **核心成员与操作拆解**：
-  - `done`：`std::atomic_bool` 退出开关；置 `true` 后各工作线程在下一轮循环自动退出。
+- **代码中其余关键写法拆解**：
   - `task` / `F f`：`F` 为外部传入的无参可调用类型，`submit(f)` 将其装入 `std::function<void()>` 入队，工作线程取出到局部 `task` 后调用 `task()`。
   - `hc ? hc : 2`：`hardware_concurrency()` 无法探测核数时可能返回 `0`，用保底值 `2` 避免启 0 个线程。
-  - `std::thread(&thread_pool::worker_thread, this)`：以成员函数指针和当前 `this` 启动线程；此时 `done` 与 `work_queue` 已构造完成。
+  - `std::thread(&thread_pool::worker_thread, this)`：以成员函数指针和当前 `this` 启动线程；此时 `done`、`work_queue`、`joiner` 已在初始化列表构造完成。
   - `std::this_thread::yield()`：队列空时主动让出 CPU 时间片，给其他线程推任务的机会。
 
 **注意点**
