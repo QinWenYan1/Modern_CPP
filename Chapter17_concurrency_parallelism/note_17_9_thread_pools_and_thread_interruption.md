@@ -144,49 +144,49 @@ public:
 
 1. **核心代码：`function_wrapper` 与 `submit()`（Williams 清单 9.2 简化）**
 
-```cpp
-class function_wrapper {
-    // 1. 统一父类（相当于 Animal）
-    struct impl_base {
-        virtual void call() = 0;
-        virtual ~impl_base() {}
+    ```cpp
+    class function_wrapper {
+        // 1. 统一父类（相当于 Animal）
+        struct impl_base {
+            virtual void call() = 0;
+            virtual ~impl_base() {}
+        };
+        // 2. 模板子类（编译器自动为每种任务 F 生成对应的 Dog / Cat）
+        template<typename F>
+        struct impl_type : impl_base {
+            F f;
+            impl_type(F&& f_) : f(std::move(f_)) {}
+            void call() override { f(); }
+        };
+        // 3. 父类指针（只移动不拷贝）
+        std::unique_ptr<impl_base> impl;
+
+    public:
+        template<typename F>
+        function_wrapper(F&& f) : impl(new impl_type<F>(std::move(f))) {}
+
+        void operator()() { impl->call(); }
+
+        function_wrapper() = default;
+        function_wrapper(function_wrapper&&) = default;
+        function_wrapper& operator=(function_wrapper&&) = default;
+
+        function_wrapper(const function_wrapper&) = delete;
+        function_wrapper(function_wrapper&) = delete;
+        function_wrapper& operator=(const function_wrapper&) = delete;
     };
-    // 2. 模板子类（编译器自动为每种任务 F 生成对应的 Dog / Cat）
+    ```
+
+    ```cpp
     template<typename F>
-    struct impl_type : impl_base {
-        F f;
-        impl_type(F&& f_) : f(std::move(f_)) {}
-        void call() override { f(); }
-    };
-    // 3. 父类指针（只移动不拷贝）
-    std::unique_ptr<impl_base> impl;
-
-public:
-    template<typename F>
-    function_wrapper(F&& f) : impl(new impl_type<F>(std::move(f))) {}
-
-    void operator()() { impl->call(); }
-
-    function_wrapper() = default;
-    function_wrapper(function_wrapper&&) = default;
-    function_wrapper& operator=(function_wrapper&&) = default;
-
-    function_wrapper(const function_wrapper&) = delete;
-    function_wrapper(function_wrapper&) = delete;
-    function_wrapper& operator=(const function_wrapper&) = delete;
-};
-```
-
-```cpp
-template<typename F>
-auto submit(F f) -> std::future<typename std::result_of<F()>::type> {
-    using R = typename std::result_of<F()>::type; // 算出 f() 的返回类型 R
-    std::packaged_task<R()> task(std::move(f));
-    std::future<R> res = task.get_future();       // 必须先拿 future
-    work_queue.push(std::move(task));             // 再隐式装箱入队
-    return res;
-}
-```
+    auto submit(F f) -> std::future<typename std::result_of<F()>::type> {
+        using R = typename std::result_of<F()>::type; // 算出 f() 的返回类型 R
+        std::packaged_task<R()> task(std::move(f));
+        std::future<R> res = task.get_future();       // 必须先拿 future
+        work_queue.push(std::move(task));             // 再隐式装箱入队
+        return res;
+    }
+    ```
 
 - **生僻写法速解**：`typename std::result_of<F()>::type`（`<type_traits>`）是 C++11 的编译期类型查询，意思是“**假装无参调用 `F()`，算出返回值类型 `R`**”（只算类型，不真执行）；前面加 `typename` 是告诉编译器 `::type` 是个类型名。
 
