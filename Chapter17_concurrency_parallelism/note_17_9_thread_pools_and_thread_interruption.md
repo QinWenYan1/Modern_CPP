@@ -113,8 +113,15 @@ public:
 - **一句话结论**：`std::packaged_task` 独占结果写端，**只移动不可拷贝**；而 C++11/14 的 `std::function<void()>` 硬性要求目标**可拷贝构造**。
   - 解决办法是手写一个只可移动的类型擦除包装器 **`function_wrapper`** 替代 `std::function<void()>`。
 - **为什么塞进 `std::function` 会编译失败？（Williams §9.1.2）**
-  - 返回 `std::future` 靠 `std::packaged_task<R()>`（见 [17.4 知识点4](./note_17_4_asynchronous_tasks_and_futures.md#id4)），它禁用拷贝以防两个副本同时写共享状态。
-  - `std::function<void()>` 本身支持拷贝，编译器会强制检查被包装对象能否拷贝——塞入 `packaged_task` 当场报错。
+  - `std::packaged_task<R()>`（见 [17.4 知识点4](./note_17_4_asynchronous_tasks_and_futures.md#id4)）重载了 `operator()`，像函数一样能加 `()` 调用；但它**禁用了拷贝**（防止两份副本往同一 `future` 写两次结果）。
+  - `std::function<void()>` 虽然是“装任意可调用对象”的万能盒子，但它本身支持拷贝（允许 `auto fn2 = fn;`），因此编译期硬性要求塞进去的对象**必须能拷贝**——就算写 `std::move` 也会当场报错：
+
+  ```cpp
+  std::packaged_task<int()> task([] { return 1 + 2; }); // 只能 move，不能拷贝
+  std::future<int> res = task.get_future();
+  std::function<void()> fn(std::move(task));            // ❌ 编译报错：要求目标可拷贝！
+  ```
+  
 - **解法：`function_wrapper` 类型擦除（Williams 清单 9.2）**
   - 内部定义虚基类 `impl_base`（`virtual void call() = 0`）+ 模板子类 `impl_type<F>`（按移动存任意只移动对象 `F`）。
   - 外层用 **`std::unique_ptr<impl_base>`** 持有它，对外只暴露无参 `void operator()()`，天然**只移动、不拷贝**！
