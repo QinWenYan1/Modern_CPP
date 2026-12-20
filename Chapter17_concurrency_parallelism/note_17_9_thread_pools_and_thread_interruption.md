@@ -122,15 +122,21 @@ public:
   std::function<void()> fn(std::move(task));            // ❌ 编译报错：要求目标可拷贝！
   ```
   
-- **解法：`function_wrapper` 类型擦除（Williams 清单 9.2）**
-  - 内部定义虚基类 `impl_base`（`virtual void call() = 0`）+ 模板子类 `impl_type<F>`（按移动存任意只移动对象 `F`）。
-  - 外层用 **`std::unique_ptr<impl_base>`** 持有它，对外只暴露无参 `void operator()()`，天然**只移动、不拷贝**！
-  - **为什么禁用拷贝构造要同时写 `const function_wrapper&` 和 `function_wrapper&`？**
-    - 因为类里有万能引用模板构造 `template<typename F> function_wrapper(F&&)`。
-    - 若只删 `const&`，拿非 const 左值拷贝时模板 `F&&` 匹配更精确，会绕过禁拷贝并编译炸裂！
-- **`submit(FunctionType f)` 的四步顺序绝不能反**
-  1. 用 `typename std::result_of<FunctionType()>::type` 推导 `f()` 的返回类型 `result_type`。
-  2. 构造 `std::packaged_task<result_type()> task(std::move(f))`。
+- **解法：`function_wrapper` 类型擦除（Williams 清单 9.2）——本质就是“父类指针指向不同子类”**
+  - 先想一个熟悉的多态问题：怎么把 `Dog` 和 `Cat` 放进同一个队列？建一个父类 `Animal`（有虚函数 `speak()`），让 `Dog`、`Cat` 继承它，队列存父类指针 `queue<Animal*>`——取出来一律调 `p->speak()`，不用管它原来是猫还是狗。
+  - `function_wrapper` 干的跟这一模一样，只是把 `Dog / Cat` 换成了不同类型的任务：
+
+  | 熟悉的多态写法 | `function_wrapper` 里的零件 | 作用 |
+  |---|---|---|
+  | 父类 `Animal`（`virtual void speak() = 0`） | 父类 `impl_base`（`virtual void call() = 0`） | 统一执行接口 |
+  | 子类 `Dog` / `Cat`（各自重写 `speak()`） | 模板子类 `impl_type<F>`（重写 `call()` 调 `f()`） | 装不同任务的小盒子；写成模板，传什么任务编译器自动生成对应子类 |
+  | 父类指针 `Animal*` | `std::unique_ptr<impl_base>`（藏在 `function_wrapper` 里面） | 指向任意子类，对外统称 `function_wrapper`（**类型擦除**），且天然**只移动不拷贝** |
+
+  - 外面再套一层 `function_wrapper` 只图用着顺手：把 `new` 和 `unique_ptr<impl_base>` 藏起来，入队直接 `work_queue.push(std::move(task))`，执行直接写 `task()`。
+  - （细节注：禁拷贝时必须同时删 `const function_wrapper&` 和 `function_wrapper&`，防止非 `const` 左值绕过 `const&` 去匹配模板构造函数 `function_wrapper(F&&)` 导致编译炸裂。）
+- **`submit(F f)` 的四步顺序绝不能反**
+  1. 用 `typename std::result_of<F()>::type` 推导 `f()` 的返回类型 `R`。
+  2. 构造 `std::packaged_task<R()> task(std::move(f))`。
   3. **先** `res = task.get_future()` 拿到结果句柄。
   4. **再** `work_queue.push(std::move(task))` 入队并返回 `res`。
   - **写反的后果**：先 `std::move(task)` 会把 `task` 掏空，随后再调 `get_future()` 直接抛 `std::future_error`！
@@ -153,60 +159,62 @@ flowchart LR
     S -->|"res.get() 取回"| C
 ```
 
-只可移动的函数包装器 `function_wrapper` 核心结构（由 Williams 清单 9.2 简化）：
+只可移动的函数包装器 `function_wrapper`（按上表 1 → 2 → 3 零件顺序组织，由 Williams 清单 9.2 简化）：
 
 ```cpp
 class function_wrapper {
+    // 1. 统一父类（相当于 Animal）
     struct impl_base {
         virtual void call() = 0;
         virtual ~impl_base() {}
     };
-    std::unique_ptr<impl_base> impl;
+    // 2. 模板子类（编译器自动为每种任务 F 生成对应的 Dog / Cat）
     template<typename F>
     struct impl_type : impl_base {
         F f;
         impl_type(F&& f_) : f(std::move(f_)) {}
         void call() override { f(); }
     };
+    // 3. 父类指针（只移动不拷贝）
+    std::unique_ptr<impl_base> impl;
+
 public:
     template<typename F>
     function_wrapper(F&& f) : impl(new impl_type<F>(std::move(f))) {}
+
     void operator()() { impl->call(); }
+
     function_wrapper() = default;
-    function_wrapper(function_wrapper&& other) : impl(std::move(other.impl)) {}
-    function_wrapper& operator=(function_wrapper&& other) {
-        impl = std::move(other.impl);
-        return *this;
-    }
+    function_wrapper(function_wrapper&&) = default;
+    function_wrapper& operator=(function_wrapper&&) = default;
+
     function_wrapper(const function_wrapper&) = delete;
     function_wrapper(function_wrapper&) = delete;
     function_wrapper& operator=(const function_wrapper&) = delete;
 };
 ```
 
-- **人话意象**：`impl_base` 是统一规格的快递箱，`impl_type<F>` 是箱里装的具体货物；队列只认快递箱，拆箱一律调 `call()`。
 - **关键符号说明**：
-  - `F` / `f_` / `f`：被包装的具体只移动类型（如 `std::packaged_task<int()>`），在构造 `impl_type<F>` 时完成**类型擦除**。
-  - `impl`：`std::unique_ptr<impl_base>` 独占堆对象，自动析构防泄露；`other` 是移动构造/赋值时被转走所有权的源对象。
-  - `operator()()`：工作线程写 `task()` 时，通过虚函数多态派发到 `impl_type<F>::call()` 运行真正的 `f()`。
+  - `F` / `f_` / `f`：被包装的具体只移动任务（如 `std::packaged_task<int()>`），装进 `impl_type<F>` 后对外部隐藏原类型。
+  - `impl`：`std::unique_ptr<impl_base>` 独占堆上的子类对象，自动析构防泄露，并让 `function_wrapper` 默认支持移动。
+  - `operator()()`：工作线程写 `task()` 时，通过虚函数多态派发到对应子类的 `call()` 执行 `f()`。
 
-配合 `function_wrapper` 的 `submit()` 核心实现（Williams 清单 9.2）：
+配合 `function_wrapper` 的 `submit()` 实现（Williams 清单 9.2 简化）：
 
 ```cpp
-template<typename FunctionType>
-std::future<typename std::result_of<FunctionType()>::type>
-submit(FunctionType f) {
-    typedef typename std::result_of<FunctionType()>::type result_type;
-    std::packaged_task<result_type()> task(std::move(f));
-    std::future<result_type> res(task.get_future());
-    work_queue.push(std::move(task));
+template<typename F>
+auto submit(F f) -> std::future<typename std::result_of<F()>::type> {
+    using R = typename std::result_of<F()>::type; // 算出 f() 的返回类型 R
+    std::packaged_task<R()> task(std::move(f));
+    std::future<R> res = task.get_future();       // 必须先拿 future
+    work_queue.push(std::move(task));             // 再隐式装箱入队
     return res;
 }
 ```
 
 - **关键符号说明**：
-  - `FunctionType` / `f`：外部传入的无参可调用对象；`result_type` 由 C++11 的 `std::result_of<FunctionType()>::type` 编译期算出。
-  - `task` / `res`：分别是绑定该任务的 `std::packaged_task` 与交给调用者取结果的 `std::future`。
+  - `F` / `f`：外部传入的无参可调用对象；`R` 由 C++11 的 `std::result_of<F()>::type` 编译期算出。
+  - `task` / `res`：分别是绑定该任务的 `std::packaged_task<R()>` 与交给调用者取结果的 `std::future<R>`。
   - `work_queue`：线程池的 `threadsafe_queue<function_wrapper>`，`push(std::move(task))` 会隐式调用 `function_wrapper(F&&)` 装箱入队。
 
 **注意点**
