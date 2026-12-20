@@ -126,11 +126,11 @@ public:
   - 先想一个熟悉的多态问题：怎么把 `Dog` 和 `Cat` 放进同一个队列？建一个父类 `Animal`（有虚函数 `speak()`），让 `Dog`、`Cat` 继承它，队列存父类指针 `queue<Animal*>`——取出来一律调 `p->speak()`，不用管它原来是猫还是狗。
   - `function_wrapper` 干的跟这一模一样，只是把 `Dog / Cat` 换成了不同类型的任务：
 
-  | 熟悉的多态写法 | `function_wrapper` 里的零件 | 作用 |
-  |---|---|---|
-  | 父类 `Animal`（`virtual void speak() = 0`） | 父类 `impl_base`（`virtual void call() = 0`） | 统一执行接口 |
-  | 子类 `Dog` / `Cat`（各自重写 `speak()`） | 模板子类 `impl_type<F>`（重写 `call()` 调 `f()`） | 装不同任务的小盒子；写成模板，传什么任务编译器自动生成对应子类 |
-  | 父类指针 `Animal*` | `std::unique_ptr<impl_base>`（藏在 `function_wrapper` 里面） | 指向任意子类，对外统称 `function_wrapper`（**类型擦除**），且天然**只移动不拷贝** |
+    | 熟悉的多态写法 | `function_wrapper` 里的零件 | 作用 |
+    |---|---|---|
+    | 父类 `Animal`（`virtual void speak() = 0`） | 父类 `impl_base`（`virtual void call() = 0`） | 统一执行接口 |
+    | 子类 `Dog` / `Cat`（各自重写 `speak()`） | 模板子类 `impl_type<F>`（重写 `call()` 调 `f()`） | 装不同任务的小盒子；写成模板，传什么任务编译器自动生成对应子类 |
+    | 父类指针 `Animal*` | `std::unique_ptr<impl_base>`（藏在 `function_wrapper` 里面） | 指向任意子类，对外统称 `function_wrapper`（**类型擦除**），且天然**只移动不拷贝** |
 
   - 外面再套一层 `function_wrapper` 只图用着顺手：把 `new` 和 `unique_ptr<impl_base>` 藏起来，入队直接 `work_queue.push(std::move(task))`，执行直接写 `task()`。
   - （细节注：禁拷贝时必须同时删 `const function_wrapper&` 和 `function_wrapper&`，防止非 `const` 左值绕过 `const&` 去匹配模板构造函数 `function_wrapper(F&&)` 导致编译炸裂。）
