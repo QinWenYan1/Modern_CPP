@@ -135,48 +135,14 @@ public:
   - **为什么非要 `impl_base`？（把 `<F>` 一刀切断）**：如果不建无模板父类，成员写成 `unique_ptr<impl_type<F>>`，`<F>` 会一路传染成 `function_wrapper<F>` → `queue<function_wrapper<F>>` → `thread_pool<F>`，一个池子就只能跑一种任务；转成父类指针 `unique_ptr<impl_base>` 就是把 `<F>` 截断在类内部。
   - 外面再套一层 `function_wrapper` 只图用着顺手：把 `new` 和 `unique_ptr<impl_base>` 藏起来，入队直接 `work_queue.push(std::move(task))`，执行直接写 `task()`。
   - （细节注：禁拷贝时必须同时删 `const function_wrapper&` 和 `function_wrapper&`，防止非 `const` 左值绕过 `const&` 去匹配模板构造函数 `function_wrapper(F&&)` 导致编译炸裂。）
-- **整条链路怎么跑起来？（拿 `pool.submit([] { return 1 + 2; })` 顺着走 4 步）**
-  1. **第 1 步（主线程提交任务）**：
-     ```cpp
-     std::future<int> res = pool.submit([] { return 1 + 2; });
-     ```
-  2. **第 2 步（`submit()` 打包，并“自动套壳”塞进队列）**：
-     - 先用 `typename std::result_of<F()>::type` 在编译期算出 `f()` 的返回类型 `R`（这里是 `int`），包成 `packaged_task<int()> task`，**先**拿到 `res = task.get_future()`（结果凭据）。
-     - **再**执行 `work_queue.push(std::move(task));` —— **关键就卡在这句！**
-       - 队列 `work_queue` 的类型是 `threadsafe_queue<function_wrapper>`，只收 `function_wrapper`；传进去的是 `task`，类型对不上 → **C++ 会自动（隐式）调用 `function_wrapper(F&& f)` 构造函数**！
-       - 构造函数里 `new` 出一个 `impl_type` 子类把 `task` 装进去，交给父类指针 `impl`，最后把包好的 `function_wrapper` 放进队列。
-     - `submit()` 把 `res` 返回给主线程，主线程可以先去忙别的。
-     - ⚠️ **顺序红线**：绝不能先 `push(std::move(task))` 再 `get_future()`！`move` 后 `task` 已被掏空，再调 `get_future()` 直接抛 `std::future_error`。
-  3. **第 3 步（工作线程取出任务，按下统一开关）**：
-     ```cpp
-     function_wrapper w;
-     if (work_queue.try_pop(w)) {
-         w();   // ← 触发执行！
-     }
-     ```
-     - 工作线程不管 `w` 里原来是 `int` 还是 `string` 任务，只管调 `w()`，立刻触发链式调用：**`w()` → `operator()()` → `impl->call()` → 多态找到子类里藏着的 `f()` → 真正执行 `task()`（算出 `1 + 2 = 3`）**。
-  4. **第 4 步（结果自动交回主线程）**：
-     - `packaged_task` 算完 `3` 自动写进共享状态；主线程调 `res.get()` 直接拿到 `3`。
 - **任务粒度权衡与异常安全（Williams 清单 9.3）**
-  - 用线程池跑 `parallel_accumulate` 时应按**固定小块（`block_size`）**切分而非按线程数切，核心越多自动扩展越快。
+  - 用线程池跑 `parallel_accumulate` 时应按 **固定小块（`block_size`）** 切分而非按线程数切，核心越多自动扩展越快。
   - 但任务不能切太碎：每次 `submit` 都有堆分配 `impl_type`、建共享状态和入队同步开销，**过碎反而慢于单线程**。
   - 任务内抛出的异常会自动进入 `future`，在调用者 `res.get()` 时重抛（见 [17.4 知识点6](./note_17_4_asynchronous_tasks_and_futures.md#id6)）。
 
 **示例/实践**
 
-`submit(f)` 把任务打包入队并将结果通过 `future` 交回调用者的完整链路：
-
-```mermaid
-flowchart LR
-    C["调用者 submit(f)"] --> PT["构造 packaged_task(move(f))"]
-    PT -->|"先取句柄"| F["返回 std::future 给调用者"]
-    PT -->|"再 move 进 function_wrapper"| Q["work_queue 任务队列"]
-    Q -->|"try_pop"| W["工作线程执行 task()"]
-    W -->|"写入结果或异常"| S["共享状态 (shared state)"]
-    S -->|"res.get() 取回"| C
-```
-
-只可移动的函数包装器 `function_wrapper`（按上表 1 → 2 → 3 零件顺序组织，由 Williams 清单 9.2 简化）：
+1. **核心代码：`function_wrapper` 与 `submit()`（Williams 清单 9.2 简化）**
 
 ```cpp
 class function_wrapper {
@@ -211,13 +177,6 @@ public:
 };
 ```
 
-- **关键符号说明**：
-  - `F` / `f_` / `f`：被包装的具体只移动任务（如 `std::packaged_task<int()>`），装进 `impl_type<F>` 后对外部隐藏原类型。
-  - `impl`：`std::unique_ptr<impl_base>` 独占堆上的子类对象，自动析构防泄露，并让 `function_wrapper` 默认支持移动。
-  - `operator()()`：工作线程写 `task()` 时，通过虚函数多态派发到对应子类的 `call()` 执行 `f()`。
-
-配合 `function_wrapper` 的 `submit()` 实现（Williams 清单 9.2 简化）：
-
 ```cpp
 template<typename F>
 auto submit(F f) -> std::future<typename std::result_of<F()>::type> {
@@ -229,10 +188,31 @@ auto submit(F f) -> std::future<typename std::result_of<F()>::type> {
 }
 ```
 
-- **关键符号说明**：
-  - `F` / `f`：外部传入的无参可调用对象；`typename std::result_of<F()>::type`（`<type_traits>`）是 C++11 的编译期类型查询，意思是“**假设以无参方式调用 `F()`，返回值是什么类型**”（只算类型，不真执行），前面加 `typename` 是告诉编译器 `::type` 是个类型名。
-  - `task` / `res`：分别是绑定该任务的 `std::packaged_task<R()>` 与交给调用者取结果的 `std::future<R>`。
-  - `work_queue`：线程池的 `threadsafe_queue<function_wrapper>`，`push(std::move(task))` 会隐式调用 `function_wrapper(F&&)` 装箱入队。
+- **生僻写法速解**：`typename std::result_of<F()>::type`（`<type_traits>`）是 C++11 的编译期类型查询，意思是“**假装无参调用 `F()`，算出返回值类型 `R`**”（只算类型，不真执行）；前面加 `typename` 是告诉编译器 `::type` 是个类型名。
+
+2. **完整链路走查：拿 `pool.submit([] { return 1 + 2; })` 把上面两段代码串起来**
+
+- **第 1 步（主线程提交任务）**：
+  ```cpp
+  std::future<int> res = pool.submit([] { return 1 + 2; });
+  ```
+- **第 2 步（`submit()` 打包，并“自动套壳”塞进队列）**：
+  - 编译期算出返回类型 `R = int`，包成 `packaged_task<int()> task`，**先**拿到 `res = task.get_future()`（结果凭据）。
+  - **再**执行 `work_queue.push(std::move(task));` —— **关键就卡在这句！**
+    - 队列 `work_queue` 的类型是 `threadsafe_queue<function_wrapper>`，只收 `function_wrapper`；传进去的是 `task`，类型对不上 → **C++ 自动（隐式）调用 `function_wrapper(F&& f)` 构造函数**！
+    - 构造函数里 `new` 出 `impl_type` 子类把 `task` 装进去，交给父类指针 `impl`，最后把包好的 `function_wrapper` 放进队列。
+  - `submit()` 把 `res` 返回给主线程，主线程可以先去忙别的。
+  - ⚠️ **顺序红线**：绝不能先 `push(std::move(task))` 再 `get_future()`！`move` 后 `task` 已被掏空，再调 `get_future()` 直接抛 `std::future_error`。
+- **第 3 步（工作线程取出任务，按下统一开关）**：
+  ```cpp
+  function_wrapper w;
+  if (work_queue.try_pop(w)) {
+      w();   // ← 触发执行！
+  }
+  ```
+  - 工作线程不管 `w` 里原来是 `int` 还是 `string` 任务，只管调 `w()`，立刻触发链式调用：**`w()` → `operator()()` → `impl->call()` → 多态找到子类里藏着的 `f()` → 真正执行 `task()`（算出 `1 + 2 = 3`）**。
+- **第 4 步（结果自动交回主线程）**：
+  - `packaged_task` 算完 `3` 自动写进共享状态；主线程调 `res.get()` 直接拿到 `3`。
 
 **注意点**
 
