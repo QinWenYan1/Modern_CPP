@@ -237,7 +237,7 @@ public:
      - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把函数和实参提前绑成 0 参对象，再装进 `packaged_task<R()>`——因为任务队列 `std::function<void()>` 和工作线程只认无参调用 `task()`，并不知道每个任务该传几个参数，所以入队前必须提前 `bind` 打包好参数。
   2. **为什么套一层 `std::shared_ptr` 就能塞进 `std::function<void()>`？**
      - `packaged_task` 不可拷贝，但指向它的 **`std::shared_ptr` 可以拷贝**！
-     - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可直接塞进 `std::function<void()>`，彻底省掉手写 `function_wrapper`！
+     - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可直接塞进 `std::function<void()>`，彻底省掉手写 `function_wrapper` 来抹去类型！
   3. **用 `std::condition_variable` 取代 `yield()` 空转，并优雅排空关闭**
      - 没活时，工作线程调 `cv.wait(lk, [this]{ return stop || !tasks.empty(); })` **真正睡眠，零 CPU 占用**（见 [17.3 知识点3](./note_17_3_condition_variables.md#id3)）。
      - 仅当 `stop && tasks.empty()` 才退出循环——析构时会**把队列里已提交的剩余任务跑完**再关池（见 [17.3 知识点9](./note_17_3_condition_variables.md#id9)）。
