@@ -324,7 +324,9 @@ std::cout << f.get() << std::endl;   // 输出 42
 - **关键执行细节拆解**：
   - **为什么 `task()` 放在 `{ ... }` 锁外执行？** 只在出队瞬间持锁，执行放锁外，避免单个长任务卡死全部入队与领活（见 [17.2 知识点6](./note_17_2_sharing_data_between_threads.md#id6)）。
   - **为什么 `cv.notify_one()` 放在解锁之后？** 先释放 `mtx` 再唤醒，防止工作线程醒来立刻撞上未释放的锁再次阻塞。
-  - **为什么既要 `shared_ptr` 又要套一层 lambda `[task] { (*task)(); }`？** 两者各干一半活：`shared_ptr` 把不可拷贝的 `packaged_task` 放堆上变成**可拷贝指针**（防悬空、可拷贝）；外层 lambda 按值捕获这个可拷贝指针，把它包成一个无参 `void()` 可调用对象，才能顺利塞进 `std::function<void()>`。
+  - **为什么要 `shared_ptr` 又要套一层 lambda `[task] { (*task)(); }`？** 
+    - 两者各干一半活：`shared_ptr` 把不可拷贝的 `packaged_task` 放堆上变成**可拷贝指针**（防悬空、可拷贝）
+    - 外层 lambda 按值捕获这个可拷贝指针，把它包成一个无参 `void()` 可调用对象，才能顺利塞进 `std::function<void()>`
 
 **注意点**
 
