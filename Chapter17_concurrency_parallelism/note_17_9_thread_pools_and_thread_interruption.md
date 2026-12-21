@@ -188,7 +188,7 @@ public:
     }
     ```
 
-- **生僻写法速解**：`typename std::result_of<F()>::type`（`<type_traits>`）是 C++11 的编译期类型查询，意思是“**假装无参调用 `F()`，算出返回值类型 `R`**”（只算类型，不真执行）；前面加 `typename` 是告诉编译器 `::type` 是个类型名。
+- **生僻写法速解**：`typename std::result_of<F(参数类型...)>::type`（`<type_traits>`）是 C++11 的编译期类型查询，意思是“**假装用括号里的参数类型调用 `F`，算出返回值类型 `R`**”（只算类型，不真执行）；前面加 `typename` 是告诉编译器 `::type` 是个类型名。它**不限于无参**（如带参可写 `std::result_of<F(int, double)>::type`），这里写空的 `F()` 只是因为本节的 `submit(F f)` 只收无参任务（下一节变参 `enqueue` 就会写成 `F(Args...)`）。
 
 2. **完整链路走查：拿 `pool.submit([] { return 1 + 2; })` 把上面两段代码串起来**
 
