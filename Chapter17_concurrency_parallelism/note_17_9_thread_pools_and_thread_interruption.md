@@ -1,6 +1,6 @@
 # 📘 17.9 线程池与线程中断 (Thread Pools and Thread Interruption)
 
-> 本节承接 17.8 的并发设计思想，聚焦两个高级线程管理主题（基于 C++11/14，覆盖旧章线程池习题）：
+> 本节承接 17.8 的并发设计思想，聚焦两个高级线程管理主题（基于 C++11/14，覆盖《现代 C++ 教程》第 7 章线程池习题）：
 > ① 用**线程池（thread pool）**复用线程、避免依赖死锁并用**工作窃取（work stealing）**榨干多核性能；② 用**协作式中断（cooperative interruption）**安全叫停运行中或阻塞沉睡的线程。
 
 ---
@@ -224,28 +224,28 @@ public:
 <a id="id3"></a>
 ## ✅ 知识点3: 面试手写通用线程池：变参 enqueue、shared\_ptr 适配与条件变量优雅关池
 
-面试手写题（含旧 README 习题 1）通常直接要求 `ThreadPool pool(4)`、支持变参 `enqueue(f, args...)` 且空闲不烧 CPU。怎样写出既精简又零漏洞的通用版？
+上一节 Williams 的线程池虽然能返回 `future`，但日常写起来有三块短板：① `submit(f)` **只能传无参函数**，带参还得自己套 lambda；② 要手写几十行 `function_wrapper`；③ 没任务时靠 `yield()` 空转烧 CPU，析构还会丢弃队列里没领出的任务。实际工程写轻量线程池（也是 C++ 面试手写题与《现代 C++ 教程》第 7 章线程池习题的经典考法）通常把提交函数改叫 **`enqueue(f, args...)`**（英文意为“入队”，就是支持直接传任意参数的升级版 `submit`），并用更精简的写法一次性补齐这三块短板——怎样 40 行写出既支持 `ThreadPool pool(4)` 变参入队、空闲又真正睡眠零 CPU 占用的通用版？
 
 **理论**
 
-- **一句话结论**：面试通用线程池靠三板斧收口——变参 `std::bind` 接任意参数、`shared_ptr` 绕开手写包装器、条件变量取代空转。
+- **一句话结论**：通用精简版线程池靠三板斧收口——变参 `enqueue` + `std::bind` 接任意参数、`shared_ptr` 绕开手写 `function_wrapper`、条件变量取代 `yield()` 空转。
   - 这样约 40 行就能写出零 CPU 忙轮询、且析构排空剩余任务的完整实现。
-- **三项关键工程升级（覆盖旧章习题 1，结合 Meyers Item 36 与 Williams §4.1/§9.1）**
-  1. **支持指定线程数 + 变参 `enqueue(F&& f, Args&&... args)`**
+- **三项关键工程升级（结合《现代 C++ 教程》第 7 章习题 1、Meyers Item 36 与 Williams §4.1/§9.1）**
+  1. **支持指定线程数 + 变参入队 `enqueue(F&& f, Args&&... args)`**
      - 构造函数接收 `size_t n`（如 `ThreadPool pool(4)`），按业务场景灵活指定线程数，不再写死核数。
-     - 用 C++11 尾置返回 **`-> std::future<typename std::result_of<F(Args...)>::type>`** 推导返回值（Meyers Item 36）。
-     - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把带参调用打包成 0 参对象，装进 `packaged_task<R()>`。
+     - `enqueue` 是升级版的 `submit`：用 C++11 尾置返回 **`-> std::future<typename std::result_of<F(Args...)>::type>`** 推导带参调用后的返回值（Meyers Item 36）。
+     - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把函数和实参提前绑成 0 参对象，再装进 `packaged_task<R()>`。
   2. **为什么套一层 `std::shared_ptr` 就能塞进 `std::function<void()>`？**
      - `packaged_task` 不可拷贝，但指向它的 **`std::shared_ptr` 可以拷贝**！
-     - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可塞进 `std::function<void()>`！
+     - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可直接塞进 `std::function<void()>`，彻底省掉手写 `function_wrapper`！
   3. **用 `std::condition_variable` 取代 `yield()` 空转，并优雅排空关闭**
      - 没活时，工作线程调 `cv.wait(lk, [this]{ return stop || !tasks.empty(); })` **真正睡眠，零 CPU 占用**（见 [17.3 知识点3](./note_17_3_condition_variables.md#id3)）。
      - 仅当 `stop && tasks.empty()` 才退出循环——析构时会**把队列里已提交的剩余任务跑完**再关池（见 [17.3 知识点9](./note_17_3_condition_variables.md#id9)）。
      - **关池铁律**：`~ThreadPool()` 改 `stop = true` **必须先持锁 `mtx`**，解锁后再 `cv.notify_all()`。
        - 否则可能正好撞在“工作线程查完谓词、尚未入睡”的空隙里错过通知，导致线程永久睡死（见 [17.3 知识点4](./note_17_3_condition_variables.md#id4)）！
-- **面试双路线对照：Williams 路线 vs 经典手写路线**
+- **双路线对照：Williams 书版 vs 40 行通用精简版**
 
-| 对比维度 | Williams `function_wrapper` + `yield`（§9.1.2） | 面试通用 `shared_ptr` + CV 版（旧 README 习题 1） |
+| 对比维度 | Williams `function_wrapper` + `yield`（§9.1.2） | 40 行通用 `shared_ptr` + CV 版（经典面试 / 习题版） |
 |---|---|---|
 | 代码量 | 偏长（需手写类型擦除类与并发队列） | **极精简（40 行内手写完毕）** |
 | 任务装箱开销 | 1 次 `new impl_type`，无原子引用计数 | 1 次 `make_shared`（带原子引用计数）+ `std::function` |
@@ -254,7 +254,7 @@ public:
 
 **示例/实践**
 
-面试手写通用线程池的 `enqueue`、工作循环与优雅关池核心代码（覆盖旧章 README 习题 1，并修正旧题中对象名 `p`/`pool` 与返回值 `life`/`meaning` 两处笔误）：
+通用精简线程池的 `enqueue`、工作循环与优雅关池核心代码：
 
 ```cpp
 // 核心成员按顺序声明：mtx -> cv -> tasks -> stop -> workers（线程组放最后）
@@ -297,7 +297,7 @@ for (;;) {
 }
 ```
 
-对应旧章 README 习题 1 的标准调用方式：
+标准调用方式（《现代 C++ 教程》第 7 章习题 1 要求的接口，原题示例代码中的笔误已修正）：
 
 ```cpp
 ThreadPool pool(4);
