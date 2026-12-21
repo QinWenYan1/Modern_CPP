@@ -245,12 +245,12 @@ public:
        - 否则可能正好撞在“工作线程查完谓词、尚未入睡”的空隙里错过通知，导致线程永久睡死（见 [17.3 知识点4](./note_17_3_condition_variables.md#id4)）！
 - **双路线对照：Williams 书版 vs 40 行通用精简版**
 
-| 对比维度 | Williams `function_wrapper` + `yield`（§9.1.2） | 40 行通用 `shared_ptr` + CV 版（经典面试 / 习题版） |
-|---|---|---|
-| 代码量 | 偏长（需手写类型擦除类与并发队列） | **极精简（40 行内手写完毕）** |
-| 任务装箱开销 | 1 次 `new impl_type`，无原子引用计数 | 1 次 `make_shared`（带原子引用计数）+ `std::function` |
-| 队列为空时 CPU | `yield()` 持续忙轮询，烧 CPU | **`cv.wait()` 真正睡眠，零 CPU 占用** |
-| 析构剩余任务 | 设 `done = true` 立刻退出，**丢弃未领出任务** | 设 `stop = true` 广播唤醒，**排空剩余任务再退出** |
+  | 对比维度 | Williams `function_wrapper` + `yield`（§9.1.2） | 40 行通用 `shared_ptr` + CV 版（经典面试 / 习题版） |
+  |---|---|---|
+  | 代码量 | 偏长（需手写类型擦除类与并发队列） | **极精简（40 行内手写完毕）** |
+  | 任务装箱开销 | 1 次 `new impl_type`，无原子引用计数 | 1 次 `make_shared`（带原子引用计数）+ `std::function` |
+  | 队列为空时 CPU | `yield()` 持续忙轮询，烧 CPU | **`cv.wait()` 真正睡眠，零 CPU 占用** |
+  | 析构剩余任务 | 设 `done = true` 立刻退出，**丢弃未领出任务** | 设 `stop = true` 广播唤醒，**排空剩余任务再退出** |
 
 **示例/实践**
 
