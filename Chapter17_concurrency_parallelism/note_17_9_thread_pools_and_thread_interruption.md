@@ -234,7 +234,7 @@ public:
   1. **支持指定线程数 + 变参入队 `enqueue(F&& f, Args&&... args)`**
      - 构造函数接收 `size_t n`（如 `ThreadPool pool(4)`），按业务场景灵活指定线程数，不再写死核数。
      - `enqueue` 是升级版的 `submit`：用 C++11 尾置返回 **`-> std::future<typename std::result_of<F(Args...)>::type>`** 推导带参调用后的返回值（Meyers Item 36）。
-     - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把函数和实参提前绑成 0 参对象，再装进 `packaged_task<R()>`。
+     - 用 `std::bind(std::forward<F>(f), std::forward<Args>(args)...)` 把函数和实参提前绑成 0 参对象，再装进 `packaged_task<R()>`——因为任务队列 `std::function<void()>` 和工作线程只认无参调用 `task()`，并不知道每个任务该传几个参数，所以入队前必须提前 `bind` 打包好参数。
   2. **为什么套一层 `std::shared_ptr` 就能塞进 `std::function<void()>`？**
      - `packaged_task` 不可拷贝，但指向它的 **`std::shared_ptr` 可以拷贝**！
      - 用 `std::make_shared` 把 `packaged_task` 放堆上，lambda 捕获 `[task]{ (*task)(); }` 即可直接塞进 `std::function<void()>`，彻底省掉手写 `function_wrapper`！
