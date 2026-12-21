@@ -306,7 +306,7 @@ std::cout << f.get() << std::endl;   // 输出 42
 ```
 
 - **成员变量与符号说明**：
-  - `mtx` / `cv` / `tasks`：线程池私有互斥锁、条件变量与 `std::queue<std::function<void()>>` 任务队列。
+  - `mtx` / `cv` / `tasks`：线程池私有互斥锁、条件变量与 `std::queue<std::function<void()>>` 任务队列（**`mtx` 只保护 `tasks` 与 `stop` 两个共享状态，只锁“放活 / 领活 / 关池”的瞬间动作，不锁任务执行本身**）。
   - `stop` / `workers` / `w`：`bool stop = false` 为关池标志，`workers` 是排在最后的 `std::vector<std::thread>`，`w` 为其中单个工作线程。
   - `F` / `Args` / `R` / `task` / `res`：变参任务类型、返回值别名、`shared_ptr<packaged_task<R()>>` 与对应的 `std::future<R>`。
   - 调用示例里 `pool` 是 4 线程池实例，`life` 接收实参 `42`，`f` 为 `std::future<int>`。
