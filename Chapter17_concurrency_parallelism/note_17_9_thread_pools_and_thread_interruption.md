@@ -133,6 +133,7 @@ public:
     | 父类指针 `Animal*` | `std::unique_ptr<impl_base>`（藏在 `function_wrapper` 里面） | 指向任意子类，对外统称 `function_wrapper`（**类型擦除**），且天然**只移动不拷贝** |
 
   - **为什么非要 `impl_base`？（把 `<F>` 一刀切断）**：如果不建无模板父类，成员写成 `unique_ptr<impl_type<F>>`，`<F>` 会一路传染成 `function_wrapper<F>` → `queue<function_wrapper<F>>` → `thread_pool<F>`，一个池子就只能跑一种任务；转成父类指针 `unique_ptr<impl_base>` 就是把 `<F>` 截断在类内部。
+  - **为什么 `impl_type` 能装下不可拷贝的 `packaged_task`？（并非变可拷贝，而是全程只移动）**：`std::function` 因为**自己支持拷贝**，硬性要求目标可拷贝；而 `function_wrapper` **自己也禁用了拷贝**，装进 `impl_type` 时靠 `std::move(f_)` 移动，出入队列时只移动外层的 `unique_ptr` 指针，堆上的 `packaged_task` 全程零拷贝。
   - 外面再套一层 `function_wrapper` 只图用着顺手：把 `new` 和 `unique_ptr<impl_base>` 藏起来，入队直接 `work_queue.push(std::move(task))`，执行直接写 `task()`。
   - （细节注：禁拷贝时必须同时删 `const function_wrapper&` 和 `function_wrapper&`，防止非 `const` 左值绕过 `const&` 去匹配模板构造函数 `function_wrapper(F&&)` 导致编译炸裂。）
 - **任务粒度权衡与异常安全（Williams 清单 9.3）**
