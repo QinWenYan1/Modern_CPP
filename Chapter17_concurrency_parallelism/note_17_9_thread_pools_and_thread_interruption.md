@@ -432,9 +432,9 @@ result.splice(result.begin(), new_lower.get());
   - **疑问 1：为什么本地队列用普通 `std::queue`，一把锁都不用加？**
     - 因为此刻这条队列**只被所属工作线程自己读写**，不存在跨线程并发，做到零锁开销、零缓存乒乓！
   - **疑问 2：为什么外面套 `std::unique_ptr`，而不直接声明 `thread_local std::queue`？**
-    - **精准区分池内线程 vs 外部线程**：只有 `worker_thread()` 启动时才 `reset(new local_queue_type)` 建队列。
-      - 外部主线程的指针始终是 `nullptr`，不会白建一个没人消费的私有队列！
-    - **自动清理**：工作线程退出时，`unique_ptr` 随 `thread_local` 析构自动释放内存（见 [17.1 知识点8](./note_17_1_thread_management.md#id8)）。
+    - `local_work_queue` 是 `thread_pool` 的 **`static thread_local` 成员**，按 `thread_local` 规则，程序里**每个线程（包括主线程和任意外部线程）都会自动分到一份**（见 [17.1 知识点8](./note_17_1_thread_management.md#id8)）。
+    - **精准区分池内线程 vs 外部线程**：套上 `unique_ptr` 后所有线程默认都是 `nullptr`，只有池内工作线程在 `worker_thread()` 启动时才 `reset(new local_queue_type)` 建真队列；主线程等外部线程的指针始终为空，既不白建队列，也能靠 `if (local_work_queue)` 防止主线程误把任务塞进没人消费的本地队列！
+    - **自动清理**：工作线程退出时，`unique_ptr` 随 `thread_local` 析构自动释放内存。
   - **两级分流规则**：
     - `submit()`：查 `if (local_work_queue)` —— 池内线程把子任务推进**自己本地队列**；外部线程推进**全局队列**。
     - `run_pending_task()`：先看**本地队列**，本地空了再从**全局队列** `try_pop`，都空再 `yield()`。
@@ -463,14 +463,17 @@ std::future<typename std::result_of<F()>::type> submit(F f) {
 }
 
 // 2. run_pending_task()：先本地后全局
-if (local_work_queue && !local_work_queue->empty()) {
-    task = std::move(local_work_queue->front());
-    local_work_queue->pop();
-    task();
-} else if (pool_work_queue.try_pop(task)) {
-    task();
-} else {
-    std::this_thread::yield();
+void thread_pool::run_pending_task() {
+    function_wrapper task;
+    if (local_work_queue && !local_work_queue->empty()) {
+        task = std::move(local_work_queue->front());
+        local_work_queue->pop();
+        task();
+    } else if (pool_work_queue.try_pop(task)) {
+        task();
+    } else {
+        std::this_thread::yield();
+    }
 }
 ```
 
