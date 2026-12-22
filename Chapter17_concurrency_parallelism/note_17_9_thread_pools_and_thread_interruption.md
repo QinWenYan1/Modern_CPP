@@ -353,8 +353,8 @@ std::cout << f.get() << std::endl;   // 输出 42
 - **为什么之前用 `std::async` 跑并行快排没死锁？**
   - `std::async` 默认策略允许标准库按需增开线程，或在 `get()` 时把延迟任务（`deferred`）就地直接跑掉（见 [17.4 知识点2](./note_17_4_asynchronous_tasks_and_futures.md#id2)）。
   - 固定线程池把线程上限封死了，一旦全员阻塞在 `get()` 就谁也动弹不得。
-- **解法：与其干占着线程空等，不如自己下场帮忙——`run_pending_task()`（Williams 清单 9.4–9.5）**
-  - 把工作线程原本的“弹一个任务跑，没活就 `yield()`”抽成公开成员函数 `pool.run_pending_task()`。
+- **解法：与其干占着线程空等，不如自己下场帮忙：`run_pending_task()`（Williams 清单 9.4–9.5）**
+  - 把工作线程原本的 “弹一个任务跑，没活就 `yield()`” 抽成公开成员函数 `pool.run_pending_task()`。
   - 等待 `new_lower` 时不再死堵 `get()`，而是用 0 超时非阻塞探测 `new_lower.wait_for(0s) == timeout`：
     - 只要子任务还没完，当前线程就循环调 `pool.run_pending_task()` 消费队列里的其他待跑任务。
   - **效果**：等待中的线程主动把积压子任务一个个消化推进，直到 `new_lower` 就绪、死锁自然打破！
@@ -408,7 +408,8 @@ result.splice(result.begin(), new_lower.get());
 
 **注意点**
 
-> ⚠️ **留心 `run_pending_task()` 的两个代价**：
+> ⚠️ **留心 `run_pending_task()` 的三个代价**：
+> - **依赖等待强耦合在用户任务代码里**：标准库 `std::future::get()` 无法修改，必须由调用方手写 `while (wait_for(0s)) pool.run_pending_task()`，漏写照样死锁（Williams §9.1.3 指出，高级线程池通常会封装自定义等待函数/`future` 把这套逻辑藏进去，对用户无感）。
 > - `run_pending_task()` 在当前调用栈上嵌套执行其他任务，依赖链过深会增大**调用栈深度**风险。
 > - 每次子任务 `submit()` 与 `run_pending_task()` 都在猛戳同一把全局队列，多核一多会堵成单车道——下一节拆掉它。
 
