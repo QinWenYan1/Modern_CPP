@@ -375,7 +375,7 @@ flowchart LR
     end
 ```
 
-`run_pending_task()` 与并行快排中的无死锁等待循环（由 Williams 清单 9.4、9.5 简化，已修正原中文版清单 9.5 误多 `!` 的印刷错误）：
+`run_pending_task()`、并行快排递归函数 `do_sort()` 与入口函数 `parallel_quick_sort()`（由 Williams 清单 9.4、9.5 简化，已修正原中文版清单 9.5 误多 `!` 的印刷错误）：
 
 ```cpp
 void thread_pool::run_pending_task() {
@@ -384,27 +384,40 @@ void thread_pool::run_pending_task() {
     else std::this_thread::yield();
 }
 
-// 并行快排 do_sort() 中提交左半段子任务并无死锁等待：
-std::future<std::list<T>> new_lower =
-    pool.submit(std::bind(&sorter::do_sort, this, std::move(new_lower_chunk)));
-std::list<T> new_higher(do_sort(chunk_data));
-result.splice(result.end(), new_higher);
-while (new_lower.wait_for(std::chrono::seconds(0)) == std::future_status::timeout) {
-    pool.run_pending_task();
+template<typename T>
+std::list<T> sorter<T>::do_sort(std::list<T>& chunk_data) {
+    // 略去空表判断与基准值划分：划分后 result 暂存基准值，new_lower_chunk 为左半段，chunk_data 剩右半段
+    std::future<std::list<T>> new_lower =
+        pool.submit(std::bind(&sorter::do_sort, this, std::move(new_lower_chunk)));
+    std::list<T> new_higher(do_sort(chunk_data));
+    result.splice(result.end(), new_higher);
+    while (new_lower.wait_for(std::chrono::seconds(0)) == std::future_status::timeout) {
+        pool.run_pending_task();
+    }
+    result.splice(result.begin(), new_lower.get());
+    return result;
 }
-result.splice(result.begin(), new_lower.get());
+
+template<typename T>
+std::list<T> parallel_quick_sort(std::list<T> input) {
+    if (input.empty()) return input;
+    sorter<T> s;               // 内部建好线程池 pool
+    return s.do_sort(input);   // 外部线程（如 main()）亲自跑第 1 层 do_sort()，不干等而是顺手进 run_pending_task() 一起干活
+}
 ```
 
 - **外部符号与参数说明**：
   - `work_queue` / `task`：线程池的 `threadsafe_queue<function_wrapper>` 成员与临时出队变量。
-  - `T` / `sorter::do_sort` / `this` / `pool`：待排元素类型、快排器结构体 `sorter<T>` 的递归成员函数、当前对象指针及其持有的 `thread_pool`。
-  - `chunk_data` / `new_lower_chunk`：按中轴划分后的右半段输入与左半段输入（用 `std::move` 移交免拷贝）。
-  - `new_higher` / `result`：当前线程同步排好的右半段链表，以及拼装最终结果的 `std::list<T>`。
-  - `new_lower`：代表左半段异步排序结果的 `std::future<std::list<T>>`。
-- **核心判断行拆解**：
+  - `T` / `sorter<T>` / `do_sort` / `this` / `pool`：待排元素类型、快排器结构体 `sorter<T>` 及其递归成员函数、当前对象指针与内部持有的 `thread_pool`。
+  - `chunk_data` / `new_lower_chunk` / `result`：传入 `do_sort()` 的待排链表；按基准值划分后，`result` 先放基准值，`new_lower_chunk` 作为左半段移交给线程池（免拷贝），`chunk_data` 剩下右半段留给当前线程自己递归。
+  - `new_lower` / `new_higher`：左半段异步排序返回的 `std::future<std::list<T>>`，以及当前线程同步排好的右半段链表。
+  - `parallel_quick_sort` / `input` / `s`：对外排序入口函数、传入的原始待排链表，以及内部建好线程池的局部 `sorter<T>` 对象。
+- **核心调用链与等待循环拆解**：
+  - **左半段子任务怎么进线程池？** `pool.submit(std::bind(&sorter::do_sort, this, std::move(new_lower_chunk)))` 把“递归排左半段”包装成子任务丢进线程池，当前线程紧接着自己同步跑右半段 `do_sort(chunk_data)`。
+  - **为什么外部线程（如 `main()`）也会调 `run_pending_task()`？** 看入口函数 `parallel_quick_sort()`：外部线程并不是丢完任务就站在一旁干等，而是直接调用 `s.do_sort(input)` 亲自跑第 1 层递归；等它在 `while` 循环里等左半段结果时，也会顺手进 `pool.run_pending_task()` 帮线程池一起干活（这一细节正是 [知识点6](#id6) 解释窃取循环次数的关键前提）。
   - `new_lower.wait_for(std::chrono::seconds(0)) == std::future_status::timeout`：0 秒等待只做瞬时探查，不睡眠；超时就帮跑一个任务。
     - 切记：**绝不能**在 `new_lower` 前多加 `!`，否则既编译失败又逻辑反转。
-  - 循环退出说明 `new_lower` 已就绪，立刻 `new_lower.get()` 取回左半段并 `splice` 拼到 `result` 头部。
+  - 循环退出说明 `new_lower` 已就绪，立刻 `new_lower.get()` 取回左半段并 `splice` 拼到 `result` 头部，最后 `return result`。
 
 **注意点**
 
@@ -418,13 +431,13 @@ result.splice(result.begin(), new_lower.get());
 <a id="id5"></a>
 ## ✅ 知识点5: 告别单全局队列热点：用 thread\_local 本地队列消灭锁竞争与缓存乒乓
 
-`run_pending_task()` 解决了依赖死锁，但把核心从 4 核加到 16 核时，性能反而越加核越慢——就像 16 个收银员共用 **1 台收银机**，所有线程的 `submit()` 和 `run_pending_task()` 全挤在同一个全局队列前排队抢锁、疯狂触发缓存乒乓，花在“抢队列”上的时间甚至超过算任务本身！怎样给每个线程配一台“专属收银机”把大家彻底分流？
+`run_pending_task()` 解决了依赖死锁，但把核心从 4 核加到 16 核时，性能反而越加核越慢——就像 16 个收银员共用 **1 台收银机**，所有线程的 `submit()` 和 `run_pending_task()` 全挤在同一个全局队列前排队抢锁、疯狂触发缓存乒乓，花在“抢队列”上的时间甚至超过算任务本身！怎样给每个工作线程配一台“专属收银机”把大家彻底分流？
 
 **理论**
 
-- **一句话结论**：给每个工作线程配一条专属 **`thread_local` 本地普通队列**，池内子任务优先自产自销、**完全不加锁**，大幅消灭全局队列的锁竞争与**缓存乒乓（cache ping-pong）**。
+- **一句话结论**：给每个工作线程配一条专属 **`thread_local` 本地普通队列**，工作线程拆出的子任务优先自产自销、**完全不加锁**，大幅消灭全局队列的锁竞争与**缓存乒乓（cache ping-pong）**。
 - **为什么单全局队列撑不起多核，甚至越加核越慢？（Williams §9.1.4）**
-  - 外部提交、池内子任务提交、所有工作线程领活，全部挤在同一个全局 `pool_work_queue`。
+  - 外部线程（如 `main()` 主线程）提交任务、工作线程提交子任务、所有工作线程领活，全部挤在同一个全局 `pool_work_queue`。
   - **串行排队**：全局队列只有一把锁，16 个核同时抢 `push` / `try_pop`，1 个核干活、15 个核在门外死等，多核被迫退化成单车道。
   - **关键追问：换成无锁全局队列不就行了吗？**
     - 还是不够！即便摘掉锁，16 个核仍要高频原子改写同一队头/队尾所在的 64 字节缓存行，1 个核一改另 15 个核缓存全作废、反复跨总线搬运与 CAS 重试（**缓存乒乓**，见 [17.8 知识点3](./note_17_8_designing_concurrent_code_and_performance.md#id3)）；核越多单次争抢越贵，耗时甚至压过任务计算本身，导致总吞吐量不升反降！
@@ -432,19 +445,19 @@ result.splice(result.begin(), new_lower.get());
   - **疑问 1：为什么本地队列用普通 `std::queue`，一把锁都不用加？**
     - 因为此刻这条队列**只被所属工作线程自己读写**，不存在跨线程并发，做到零锁开销、零缓存乒乓！
   - **疑问 2：为什么外面套 `std::unique_ptr`，而不直接声明 `thread_local std::queue`？**
-    - `local_work_queue` 是 `thread_pool` 的 **`static thread_local` 成员**，按 `thread_local` 规则，程序里**每个线程（包括主线程和任意外部线程）都会自动分到一份**（见 [17.1 知识点8](./note_17_1_thread_management.md#id8)）。
-    - **精准区分池内线程 vs 外部线程**：
-      - 套上 `unique_ptr` 后所有线程默认都是 `nullptr`
-      - 只有池内工作线程在 `worker_thread()` 启动时才 `reset(new local_queue_type)` 建真队列；
-      - 主线程等外部线程的指针始终为空，既不白建队列，也能靠 `if (local_work_queue)` 防止主线程误把任务塞进没人消费的本地队列！
+    - `local_work_queue` 是 `thread_pool` 的 **`static thread_local` 成员**，按 `thread_local` 规则，程序里**每个线程（包括工作线程和外部线程）都会自动分到一份**（见 [17.1 知识点8](./note_17_1_thread_management.md#id8)）。
+    - **精准区分工作线程 vs 外部线程**：
+      - 套上 `unique_ptr` 后所有线程默认都是 `nullptr`；
+      - 只有工作线程在 `worker_thread()` 启动时才 `reset(new local_queue_type)` 建真队列；
+      - 外部线程的指针始终为空，既不白建队列，也能靠 `if (local_work_queue)` 防止外部线程误把任务塞进没人消费的本地队列！
     - **自动清理**：工作线程退出时，`unique_ptr` 随 `thread_local` 析构自动释放内存。
   - **两级分流规则**：
-    - `submit()`：查 `if (local_work_queue)` —— 池内线程把子任务推进**自己本地队列**；外部线程推进**全局队列**。
+    - `submit()`：查 `if (local_work_queue)` —— 工作线程把子任务推进**自己本地队列**；外部线程推进**全局队列**。
     - `run_pending_task()`：先看**本地队列**，本地空了再从**全局队列** `try_pop`，都空再 `yield()`。
 - **新痛点立刻暴露（负载不均，引出下一节工作窃取）**
-  - 跑并行快排时，主线程只往全局队列丢了 **1 个**初始大任务。
-  - 1 号工作线程领走后，递归拆出的所有子任务统统塞进了**1 号自己的本地队列**！
-  - 结果：**1 号线程本地队列堆成山、单核干完全部活，其余工作线程本地和全局全空，集体围观摸鱼！**
+  - 比如外部线程只往全局队列丢了 **1 个**初始大任务（像并行快排提交给线程池的第一大块子任务）。
+  - 1 号工作线程领走后，递归拆出的所有子任务统统塞进了 **1 号工作线程自己的本地队列**！
+  - 结果：**1 号工作线程本地队列堆成山、单核干完全部活，其余工作线程本地和全局全空，集体围观摸鱼！**
 
 **示例/实践**
 
@@ -454,7 +467,7 @@ result.splice(result.begin(), new_lower.get());
 typedef std::queue<function_wrapper> local_queue_type;
 static thread_local std::unique_ptr<local_queue_type> local_work_queue;
 
-// 1. submit()：池内线程进本地队列，外部线程进全局队列
+// 1. submit()：工作线程进本地队列，外部线程进全局队列
 template<typename F>
 std::future<typename std::result_of<F()>::type> submit(F f) {
     typedef typename std::result_of<F()>::type result_type;
@@ -486,7 +499,7 @@ void thread_pool::run_pending_task() {
   - `F` / `f` / `result_type` / `res`：第 1 段里的无参任务类型、返回值别名与返回给调用者的 `std::future<result_type>`。
   - `task`：第 1 段是待入队的 `packaged_task`，第 2 段是 `run_pending_task()` 出队承接用的局部 `function_wrapper`。
 - **核心细节拆解**：
-  - `if (local_work_queue)`：一举两得——既防空指针解引用，又精准识别当前是不是池内工作线程。
+  - `if (local_work_queue)`：一举两得——既防空指针解引用，又精准识别当前是不是工作线程。
   - `std::move(local_work_queue->front())`：`function_wrapper` 不可拷贝，出队时必须先移动走再 `pop()`。
 
 **注意点**
@@ -500,7 +513,7 @@ void thread_pool::run_pending_task() {
 <a id="id6"></a>
 ## ✅ 知识点6: 工作窃取 (Work Stealing)：自己队头 LIFO 吃热缓存，空闲线程队尾 FIFO 偷大块
 
-上一节给每个线程配了本地队列，却酿成“1 号线程累死、其余线程摸鱼”的负载不均。既然 1 号线程手里攒着一堆子任务，怎么让空闲线程安全地**过来偷活干**，还能保住热缓存、少偷几次、尽量不撞车？
+上一节给每个工作线程配了本地队列，却酿成“1 号工作线程累死、其余工作线程摸鱼”的负载不均。既然 1 号工作线程手里攒着一堆子任务，怎么让空闲线程安全地**过来偷活干**，还能保住热缓存、少偷几次、尽量不撞车？
 
 **理论**
 
@@ -508,17 +521,17 @@ void thread_pool::run_pending_task() {
   - 配合**三级取任务 + 环状偏移扫描**，同时吃满本地热缓存、降低冲突并均衡多核负载。
 - **架构升级：为什么改由线程池统一持有 `deque` + `mutex`？（Williams §9.1.5）**
   - **为什么从 `thread_local unique_ptr` 移到线程池 `vector`？**
-    - 上一节的本地队列藏在各线程私有的 `thread_local unique_ptr` 里，别的线程拿不到指针，根本没法偷！
-    - 改由线程池统一持有 `std::vector<std::unique_ptr<work_stealing_queue>> queues;` 集中登记。
-    - 工作线程启动时领编号 `my_index`（`static thread_local unsigned`），并在 `local_work_queue` 缓存 `queues[my_index].get()`。
-    - 外部非池线程无专属队列，其 `static thread_local work_stealing_queue* local_work_queue` 默认 `nullptr`、`my_index` 默认 `0`。
+    - 上一节的本地队列藏在各工作线程私有的 `thread_local unique_ptr` 里，别的线程拿不到指针，根本没法偷！
+    - 改由线程池统一持有 `std::vector<std::unique_ptr<work_stealing_queue>> queues;` 集中登记（例如 4 个工作线程就对应 `queues[0]`～`queues[3]`）。
+    - 每个工作线程启动时领自己的编号 `my_index`（`static thread_local unsigned`），并在 `local_work_queue` 缓存 `queues[my_index].get()`。
+    - 而外部线程（如 `main()` 主线程）**不在 `queues` 里**，没有专属队列：它的 `local_work_queue`（`static thread_local work_stealing_queue*`）默认是 `nullptr`，`my_index` 只是静态变量默认零初始化成 `0`，**并不拥有 `queues[0]`**（`queues[0]` 属于 0 号工作线程）。
   - **为什么底层换成 `std::deque` 并加回 `std::mutex`？**
     - 换 `std::deque`：普通 `std::queue` 只能尾进头出，而工作窃取要求**头尾两端都 $O(1)$ 进出**（自己动队头、窃贼动队尾）。
     - 加 `std::mutex`：允许跨线程窃取后，必须同步保护双端队列，防止头尾并发改坏内部指针与元素计数导致崩溃。
     - **加回锁岂不是又退化成锁竞争？** 不会！平时几乎仅本线程独享，窃取属**低频事件**，单队列独立锁远轻于全局锁。
       - 工业级调度器还可换细粒度锁或无锁双端队列（见 [17.7 知识点2](./note_17_7_concurrent_data_structures_from_locks_to_lock_free.md#id2)，Meyers Item 35 亦指工业运行时普遍用工作窃取）。
 - **面试核心必答：为什么自己队头 LIFO，别人队尾 FIFO 偷？**
-  - **先看分治场景**：以并行快排为例，1 号线程领到大数组后不断一分为二把子任务压进自己队头——因此**最早压入的大块任务（如下图的 `T1`）沉在队尾，刚切出的最新小块（`T4`）顶在队头**。
+  - **先看分治场景**：以并行快排为例，1 号工作线程领到大数组后不断一分为二把子任务压进自己队头——因此**最早压入的大块任务（如下图的 `T1`）沉在队尾，刚切出的最新小块（`T4`）顶在队头**。
   - **两端操作分工**：
     - **本线程（队头 LIFO）**：`push()` 调 `push_front()`、`try_pop()` 调 `front()/pop_front()`，像栈一样后进先出。
     - **空闲窃贼（队尾 FIFO）**：`try_steal()` 调 `back()/pop_back()`，专从队列尾巴偷走最早压入的任务。
@@ -529,12 +542,12 @@ void thread_pool::run_pending_task() {
     4. **减少活跃任务数与栈深**：分治递归每层压入子任务后紧接着就等它完成；LIFO 先消化最新小块，能第一时间让直属父调用收尾出栈，避免大量半成品父任务积压并拉深调用栈（Williams §9.1.5）。
 - **三级取任务优先级 + 环状偏移防扎堆（Williams 清单 9.8）**
   - 线程池领活函数 `run_pending_task()` 按成本由低到高依次找活（全空才 `yield()` 让出时间片）：
-    - **① 自己本地队头**（最快且缓存最热）→ **② 全局队列 `pool_work_queue`**（接外部新活、免打扰队友）→ **③ 偷其他线程队尾**。
+    - **① 自己本地队头**（最快且缓存最热）→ **② 全局队列 `pool_work_queue`**（接外部线程新活、免打扰队友）→ **③ 偷其他线程队尾**。
   - **环状偏移扫描**：第 ③ 步循环 `i` 从 `0` 到 `queues.size() - 1` 逐个试偷。
     - 若全员都从 `queues[0]` 扫起，所有空闲线程会第一时间扎堆撞碎 `0` 号队列的锁！
-    - 解法是从**下一号邻居**起步绕圈扫，目标下标 **`(my_index + i + 1) % queues.size()`**（如 4 线程池里 **2 号线程**依次扫 `3 → 0 → 1 → 2`），把窃取请求均匀打散。
-    - **第 ① 步刚查过自己，为何还要扫满一圈、最后扫回 `2` 号？**
-      - 外部非池线程的 `my_index` 默认 `0`，扫满 `queues.size()` 次才能顺带覆盖全部队列（含 `0` 号）；池内线程末轮空判代价极低，却换来统一逻辑。
+    - 解法是从**下一号邻居**起步绕圈扫，目标下标 **`(my_index + i + 1) % queues.size()`**（如 4 线程池里 **2 号工作线程**依次扫 `3 → 0 → 1 → 2`），把窃取请求均匀打散。
+    - **为什么 `for` 循环扫满 4 次（`queues.size()`），而不是少扫 1 次跳过自己？**
+      - 因为像 [知识点4](#id4) 的并行快排那样，外部线程（如 `main()`）也会调 `run_pending_task()` 一起帮跑。它并不拥有 `queues[0]`，只是 `my_index` 默认是 `0`——如果为了跳过自己只扫 3 次，它只会扫 `1 → 2 → 3` 而把 0 号工作线程的队列漏掉；扫满 4 次就能一套循环通吃工作线程和外部线程，一个队列也不漏。
 
 **示例/实践**
 
@@ -597,14 +610,14 @@ void thread_pool::run_pending_task() {
   - `function_wrapper`：[知识点2](#id2) 自写的只移动任务包装器（装不可拷贝的 `packaged_task`），因此入队与出队全程必须 `std::move`。
   - `the_queue` / `the_mutex` / `lk`：单个工作线程的双端队列、保护锁（内含 `mutex` 使类天然不可拷贝）及 RAII 锁守卫。
   - `data` / `res` / `task`：分别为待压入的新任务、`try_pop`/`try_steal` 的输出承接引用、以及 `run_pending_task()` 中的局部任务变量。
-  - `queues` / `my_index` / `index`：线程池统一持有的队列数组、当前线程 `thread_local` 下标（外部非池线程默认 `0`）与环状扫描目标下标。
+  - `queues` / `my_index` / `index`：线程池统一持有的队列数组、当前线程 `thread_local` 下标（工作线程领各自编号，外部线程默认 `0` 且不拥有 `queues[0]`）与环状扫描目标下标。
   - `pop_task_from_local_queue(task)`：先判 `local_work_queue` 非空，再从本线程本地队头 `try_pop(task)`。
-  - `pop_task_from_pool_queue(task)`：从全局 `pool_work_queue` 尝试弹出外部提交的任务；`||` 短路求值保证按 ①→②→③ 命中即停。
+  - `pop_task_from_pool_queue(task)`：从全局 `pool_work_queue` 尝试弹出外部线程提交的任务；`||` 短路求值保证按 ①→②→③ 命中即停。
 
 **注意点**
 
 > ⚠️ **避坑（原书清单 9.8 著名并发 BUG！）**：线程池构造函数**绝对不能**在同一个 `for` 循环里边 `queues.push_back(...)` 边 `threads.push_back(...)`！
-> - 原因：早启线程会立刻读 `queues`，此时主线程继续 `push_back` 可能触发 `vector` 扩容重分配，酿成数据竞争崩溃！
+> - 原因：早启动的工作线程会立刻读 `queues`，此时构造线程池的外部线程继续 `push_back` 可能触发 `vector` 扩容重分配，酿成数据竞争崩溃！
 > - **正确做法**：拆成**两个 `for` 循环**——先建满全部 `queues`，再启动全部 `threads`！
 >
 > 💡 **工作窃取的代价与落地边界**：
