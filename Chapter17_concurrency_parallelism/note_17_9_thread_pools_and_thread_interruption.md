@@ -518,15 +518,16 @@ void thread_pool::run_pending_task() {
     - **本线程（队头 LIFO）**：`push()` 用 `push_front()`、`try_pop()` 用 `front()/pop_front()`，像栈一样后进先出。
     - **空闲窃贼（队尾 FIFO）**：`try_steal()` 用 `back()/pop_back()`，专从队列尾巴偷走最早任务。
   - **四大赢面（条条直击多核性能本质）**：
-    1. **吃透本核 L1/L2 热缓存**：刚拆出的最新子任务（如 `T4`）数据还热乎地躺在本核缓存里，自己立刻从队头弹出来算，命中率最高！
+    1. **吃透本核 L1/L2 热缓存**：刚拆出的最新子任务（如下图中的 `T4`）数据还热乎地躺在本核缓存里，自己立刻从队头弹出来算，命中率最高！
     2. **头尾分离降低冲突**：自己动队头、窃贼动队尾；换用细粒度或无锁实现时，元素 ≥ 2 个甚至可**零冲突并发**！
-    3. **一偷就偷大块任务，少偷几次**：分治算法中沉在队尾的最早任务（`T1`）粒度最大，空闲线程偷走一大块回去又能自己拆出一串子任务，无需频频来抢！
+    3. **一偷就偷大块任务，少偷几次**：分治算法中沉在队尾的最早任务（如下图中的 `T1`）粒度最大，空闲线程偷走一大块回去又能自己拆出一串子任务，无需频频来抢！
     4. **减少挂起任务数与栈深**：深度优先消化最新子任务，更快满足等待中的上层父任务，压缩活跃任务堆积。
 - **三级取任务优先级 + 环状偏移防扎堆（Williams 清单 9.8）**
   - `run_pending_task()` 按顺序领活：**① 自己本地队头 → ② 全局队列 `pool_work_queue` → ③ 偷其他线程队尾** → 都空再 `yield()`。
-  - **为什么窃取下标写 `(my_index + i + 1) % queues.size()` 而不从 `0` 开始？**
-    - 如果所有空闲线程都从 `queues[0]` 扫起，0 号线程的队列锁瞬间被踩爆！
-    - 从**自己下一号邻居**开始环状轮询，把窃取请求均匀打散。
+  - **怎么挨个去偷别的线程的队列？（环状偏移扫描）**
+    - 第 ③ 步要写一个循环（`i` 从 `0` 到 `queues.size() - 1`）遍历线程池里所有人的本地队列，逐个尝试 `try_steal()`。
+    - 如果直接按 `queues[i]` 从 `0` 号扫起，所有空闲线程都会第一时间冲向 `queues[0]`，把 0 号队列锁踩爆！
+    - 解法是从**自己编号 `my_index` 的下一号邻居**开始绕圈扫描，目标下标写为 **`(my_index + i + 1) % queues.size()`**（取模用于超过末尾时绕回 `0` 号）：比如 4 线程池里 **2 号线程**依次扫 `3 → 0 → 1 → 2`，把窃取请求均匀打散。
 
 **示例/实践**
 
@@ -573,12 +574,15 @@ bool pop_task_from_other_thread_queue(function_wrapper& task) {
     return false;
 }
 // run_pending_task() 三级优先级：本地队头 -> 全局队列 -> 偷别人队尾
-if (pop_task_from_local_queue(task) ||
-    pop_task_from_pool_queue(task) ||
-    pop_task_from_other_thread_queue(task)) {
-    task();
-} else {
-    std::this_thread::yield();
+void thread_pool::run_pending_task() {
+    function_wrapper task;
+    if (pop_task_from_local_queue(task) ||
+        pop_task_from_pool_queue(task) ||
+        pop_task_from_other_thread_queue(task)) {
+        task();
+    } else {
+        std::this_thread::yield();
+    }
 }
 ```
 
