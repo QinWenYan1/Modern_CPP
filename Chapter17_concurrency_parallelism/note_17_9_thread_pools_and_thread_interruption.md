@@ -647,7 +647,7 @@ void thread_pool::run_pending_task() {
   - Meyers Item 37 同样明确指出 C++11 无内置可中断线程，须靠协作信号让后台线程提前返回，并直接指向 Williams §9.2。
 - **先认清协作式中断的 3 个核心角色（Williams §9.2.1–§9.2.2）**
   - **`interrupt_flag`**：中断标志类，最简版封装一个 `std::atomic<bool>`，对外提供 `set()`（置位）与 `is_set()`（读取）。
-  - **`interruptible_thread`**：可中断线程包装类，内部用 `std::thread` 跑任务 `f`、存新线程标志指针 `flag`，对外提供 `interrupt()` 与 `join()`。
+  - **`interruptible_thread`**：可中断线程包装类，内部用 `std::thread` 跑任务 `f`、存新线程标志指针 `flag`，对外提供 `interrupt()`（**叫停开关**：不强杀，只通过 `flag->set()` 把目标线程的中断标志置 `true`）与 `join()`。
   - **`interruption_point()`**：自查断点函数，由业务代码在安全位置手动调用；一旦查到标志已置位就抛专用异常 `thread_interrupted`。
 - **三步协作链路与反直觉设计拆解（Williams §9.2.1–§9.2.2、§9.2.6，清单 9.9）**
   1. **为什么不把 `atomic<bool>` 直接放 `interruptible_thread` 成员里，非要 `thread_local`？**
