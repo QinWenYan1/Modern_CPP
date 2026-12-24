@@ -653,19 +653,24 @@ void thread_pool::run_pending_task() {
   1. **为什么不把 `atomic<bool>` 直接放 `interruptible_thread` 成员里，非要 `thread_local`？**
      - 若放成对象成员，深达 5 层的业务调用链每层都得额外把标志指针作为参数一路透传，极度污染接口。
      - 改为 **`thread_local interrupt_flag this_thread_interrupt_flag;`**，每个线程独享一份，任何调用深度都能无参直调 `interruption_point()` 自查！
-  2. **怎么把新线程里的 `thread_local` 地址传回主线程？（`std::promise` 启动握手）**
-     - **直觉难题**：主线程调 `interrupt()` 必须握住新线程那份 `this_thread_interrupt_flag` 的地址，可线程启动前这个地址根本不存在！
-     - **解法**：构造函数建局部 `std::promise<interrupt_flag*> p`，新线程先 `p.set_value(&this_thread_interrupt_flag)` 再跑 `f()`。
-       - 主线程在构造函数末尾 `flag = p.get_future().get()` 等拿稳地址再返回（见 [17.4 知识点5](./note_17_4_asynchronous_tasks_and_futures.md#id5)）。
+  2. **怎么把新后台线程里的 `thread_local` 地址传回外部线程？（`std::promise` 启动握手）**
+     - **直觉难题**：外部线程（如主线程）调 `interrupt()` 必须握住新后台线程那份 `this_thread_interrupt_flag` 的地址，可线程启动前这个地址根本不存在！
+     - **解法**：构造函数建局部 `std::promise<interrupt_flag*> p`，新后台线程先 `p.set_value(&this_thread_interrupt_flag)` 再跑 `f()`。
+       - 外部线程在构造函数末尾 `flag = p.get_future().get()` 等拿稳地址再返回（见 [17.4 知识点5](./note_17_4_asynchronous_tasks_and_futures.md#id5)）。
      - **按引用捕获局部 `&p` 会悬空吗？** 不会！构造函数必等新线程做完 `set_value`、`get()` 返回后才退出，此后新线程不再碰 `p`。
   3. **为什么靠抛 `thread_interrupted` 退出而非 `return`，又为何必须顶层 `catch`？**
      - `return` 只能退一层，深层嵌套每层都得手写 `if (cancelled) return;`，漏一层就收不回来；抛专用异常能借**栈回溯**一键穿透任意多层，沿途自动解锁并析构全部 RAII 资源！
      - **致命防线（Williams §9.2.6）**：任何未捕获异常逃出 `std::thread` 入口函数，都会触发 **`std::terminate()`** 杀掉整个进程（见 [17.1 知识点6](./note_17_1_thread_management.md#id6)）。
      - 因此入口 lambda 必须包一层 `try { f(); } catch (thread_interrupted const&) {}` 安静吞掉中断异常，让线程体面结束。
      - 业务代码也可在中间层 `catch (thread_interrupted&)` 做专项清理；若要“放弃当前子任务后继续跑下一项”（Williams §9.2.6），须同步清零中断标志，否则下次碰到断点会立刻再次抛异常。
-- **应用退出时关停多个后台线程的提速技巧（Williams §9.2.7，清单 9.13）**
-  - **先循环对全部线程调 `interrupt()`，再开第二个循环逐个 `join()`**，绝不“中断一个就等一个”！
-  - 原因：线程被中断后还要跑到断点并做栈回溯清理；全员先广播中断，才能让所有线程**并发**收尾，大幅缩短退出耗时。
+- **同时关停多个后台线程的提速技巧（Williams §9.2.7，清单 9.13）**
+  - 前面讲的是单个线程怎么安全停工——收到 `interrupt()` 后不会瞬间消失，还得跑到断点抛 `thread_interrupted` 并做完资源清理（假设每个线程收尾要花 **2 秒**）。当程序退出要同时关 **4 个**这样的后台线程时：
+  - ❌ **写在一个循环里（关一个、等一个）**：叫停 1 号后直接 `join()` 干等 2 秒，这时 2/3/4 号根本不知道要下班还在傻干活 → 4 个线程排队收尾，**总耗时 2 + 2 + 2 + 2 = 8 秒**。
+  - ✅ **拆成两个循环（先全员喊下班，再逐个等收工）**：4 个线程**同时**跑向断点并发清理，**总耗时只要 2 秒**：
+    ```cpp
+    for (auto& t : threads) t.interrupt(); // 瞬间通知 4 个线程同时开始收尾
+    for (auto& t : threads) t.join();      // 4 个线程并发清理，一起收工
+    ```
 
 **示例/实践**
 
@@ -673,8 +678,8 @@ void thread_pool::run_pending_task() {
 
 ```mermaid
 sequenceDiagram
-    participant M as 主线程
-    participant W as 新工作线程
+    participant M as 外部线程（如主线程）
+    participant W as 新后台线程
     M->>W: 构造时建 promise p 并启动线程
     W->>M: p.set_value(&this_thread_interrupt_flag)
     M->>M: flag = p.get_future().get() 拿稳地址
@@ -731,7 +736,7 @@ public:
 **注意点**
 
 > ⚠️ **悬空指针隐患（Williams §9.2.1）**：
-> - 若后台线程已自然结束或被 `detach()`，其 `thread_local` 随之销毁，主线程手里的 `flag` 会变悬空指针。
+> - 若后台线程已自然结束或被 `detach()`，其 `thread_local` 随之销毁，外部线程手里的 `flag` 会变悬空指针。
 > - 单靠“只在 `join()` 前调 `interrupt()`”仍有竞态（线程可能在 `join()` 前就已自然结束）；工程落地必须在线程退出前或 `detach()` 前，在同步保护下清空 `flag`。
 >
 > 💡 **协作式中断的代价与落地边界**：
