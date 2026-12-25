@@ -751,70 +751,55 @@ public:
 <a id="id8"></a>
 ## ✅ 知识点8: 中断沉睡中的阻塞等待：条件变量的竞态缝隙与 condition\_variable\_any 根治方案
 
-上一节的 `interruption_point()` 只有线程**正在运行**时才会执行到。可后台线程大多沉睡在 `cv.wait()` 里等新活——它压根醒不过来，怎么把睡死在条件变量里的线程安全叫醒并中断？
+上一节的 `interruption_point()` 只有线程**正在运行**时才会执行到。可后台线程大半时间都沉睡在 `cv.wait()` 里等新活——它压根醒不过来，怎么把它安全叫醒并中断？
 
 **理论**
 
-- **一句话结论**：唤醒沉睡线程须让 `interrupt_flag` 记下它正等的条件变量并调 **`notify_all()`**。
-  - 普通 `std::condition_variable` 存在“查标志到入睡间**错过通知**”的竞态缝隙，只能靠短超时轮询妥协；换 **`std::condition_variable_any` 配自定义锁**才能把缝隙彻底焊死。
-- **先认清升级后的 `interrupt_flag` 零件与调用分工（Williams §9.2.3–§9.2.4）**
-  - **登记指针**：在 `interrupt_flag` 中新增指向等待中条件变量的指针（`thread_cond` 或 `thread_cond_any`），未等待时为 `nullptr`。
-  - **内部门闩锁 `set_clear_mutex`**：`interrupt_flag` 自带的 `std::mutex`，保护登记指针的读写，防通知方读到正在清空或已销毁的野指针。
-  - **等待方入口 `interruptible_wait(cv, lk)`**：替代裸 `cv.wait(lk)`（`lk` 为调用方已锁好的业务互斥锁），完成 **登记 `&cv` → 睡眠等待 → 醒后清空指针** 并检查中断。
-  - **中断方 `interrupt_flag::set()`**：外部调 `interrupt()` 时触发——先置 `flag = true`，再锁 `set_clear_mutex`，指针非空就 **`notify_all()`**。
-  - **为什么必须 `notify_all()` 而非 `notify_one()`？** 同一个 `cv` 可能睡着多个线程，`notify_one()` 可能叫错队友让目标继续长睡。
-    - 广播唤醒后，无关线程按谓词循环当成**虚假唤醒**继续睡即可（见 [17.3 知识点5](./note_17_3_condition_variables.md#id5)、[知识点7](./note_17_3_condition_variables.md#id7)）。
-- **朴素实现的两大致命坑（Williams 清单 9.10）**
-  1. **异常泄露野指针**：若 `cv.wait(lk)` 抛异常，后面的 `clear_condition_variable()`（清空登记指针）会被跳过。
-     - `thread_cond` 残留野指针后，下次 `set()` 会对已销毁的 `cv` 调 `notify_all()`，直接触发未定义行为崩溃！
-     - 解法：用 **RAII 守卫 `clear_cv_on_destruct`**，在其析构函数里自动调用 `clear_condition_variable()` 清零，异常栈回溯必然执行。
-  2. **最隐蔽的竞态缝隙（错过中断通知）**：
-     - 等待线程依次做：① 查 `interruption_point()`（`false`）→ ② 登记 `thread_cond = &cv` → **[致命缝隙]** → ③ 进 `cv.wait(lk)` 睡觉。
-     - 若 `set()` 撞在 ①② 间（指针未登记，根本不发通知）或 ②③ 间（条件变量不保存历史通知，先发后睡直接丢），唤醒都会落空！
-     - 等待线程随后踏进 `cv.wait(lk)`，**顶着 `flag == true` 永远睡死**！
-     - **反问 1：进 `wait` 前再查一次 `interruption_point()` 行吗？** 不行！两行之间依然不原子，缝隙变窄但永远存在。
-     - **反问 2：平时防条件变量丢通知靠同一把用户锁 `lk`，让 `set()` 也先锁 `lk` 再改标志行吗？** 绝对不行！中断线程既不知用户的加锁顺序（极易**死锁**），也不知用户互斥量的生命周期（可能访问已销毁的锁）。
-- **两条真正可用的解法对照（Williams 清单 9.11–9.12，§9.2.5）**
+- **一句话结论**：想叫醒沉睡线程，睡前要把 `&cv` 登记进 `interrupt_flag`，外部中断时改完标志再调 **`notify_all()`**。
+  - 普通 `std::condition_variable` 存在“查完标志到躺进 `wait()`”之间的**错过通知缝隙**，只能靠 **1ms 短超时**兜底；换 **`std::condition_variable_any` + 内部门闩锁 `custom_lock`** 才能把缝隙彻底焊死。
+- **先看问题出在哪？（3 步画面看懂“错过通知”与 2 个避坑，Williams §9.2.3）**
+  - **为什么必须 `notify_all()` 而非 `notify_one()`？** 像 [知识点3](#id3) 的线程池那样，同一个 `cv` 上可能睡着多个线程；`notify_one()` 可能叫醒无关队友，让目标继续长睡。改用 `notify_all()` 确保目标必醒，无关队友按谓词循环当成**虚假唤醒**继续睡即可（见 [17.3 知识点5](./note_17_3_condition_variables.md#id5)）。
+  - **避坑 1（防野指针）**：`interrupt_flag` 记下条件变量指针后，必须用 RAII 守卫确保醒来或抛异常时清成 `nullptr`——否则 `cv` 销毁后留下野指针，下次 `set()` 调 `notify_all()` 直接崩溃。
+  - **避坑 2（最致命的“脱鞋上床”竞态缝隙）**：
+    1. 后台线程先查 `flag == false` → 准备去睡；
+    2. **缝隙**：后台线程刚登记完（甚至还没来得及登记）、**还没真正躺进 `cv.wait(lk)`** 时，外部线程正好设 `flag = true` 并喊了一声 `notify_all()`——条件变量**不留纸条**（只叫醒此刻已睡在 `wait()` 里的人），这声通知直接**打空**！
+    3. 后台线程接着踏进 `cv.wait(lk)`，**顶着 `flag == true` 永远睡死**！
+    - 进 `wait()` 前再查一次也不行（两行代码之间永远不原子）；也不能让 `set()` 去抢用户的业务锁 `lk`（外部线程不知道用户加锁顺序，极易**死锁**，也不知道 `lk` 何时销毁）。
+- **两条解法对照（Williams 清单 9.11–9.12，§9.2.5）**
 
-| 方案 | 核心做法 | 优点 | 代价 / 适用边界 |
-|---|---|---|---|
-| **方案 A：`condition_variable` + 短超时（清单 9.11）** | 用 `set_clear_mutex` 防 `thread_cond` 读写竞态；在 `while (!is_set() && !pred())`（`pred` 为业务等待条件谓词）里改用 **`cv.wait_for(lk, 1ms)`** | 即使通知打空，最多等 1 个超时周期也能醒来发现中断；**同样是 `future::wait_for` 等无锁阻塞调用的通用兜底（§9.2.5）** | 周期性定时唤醒带来额外谓词检查与切换开销，且实际最短延时受 OS 时钟滴答精度限制（如 15ms） |
-| **方案 B：`condition_variable_any` + `custom_lock`（清单 9.12，根治！）** | `condition_variable_any` 支持任意锁类型 → 自定义 `custom_lock` **同时协同内部 `set_clear_mutex` 与用户锁 `lk`**，持内部锁查完中断再进 `cv.wait(cl)` | **彻底焊死竞态缝隙！100% 零错过通知、零无效定时轮询** | 运行时略重（两把锁管理），且业务代码须全量改用 `condition_variable_any` + `interruptible_wait` |
+  | 方案 | 核心做法 | 优点 | 代价 / 适用边界 |
+  |---|---|---|---|
+  | **方案 A：`condition_variable` + 短超时（闹钟妥协）** | 用内部锁 `set_clear_mutex` 保护 `&cv` 指针；等待循环改用 **`cv.wait_for(lk, 1ms)`** | 就算错过喊声，最多睡 1ms 自动醒来自查；**也是 `future::wait()` 等无锁阻塞的通用兜底** | 周期性定时醒来有额外切换开销，且受 OS 时钟精度限制（如 15ms） |
+  | **方案 B：`condition_variable_any` + `custom_lock`（门闩锁根治）** | 用 `custom_lock` 把**内部门闩锁 `set_clear_mutex` + 用户锁 `lk`** 捆成一把联合锁交给 `cv.wait(cl)` | **彻底焊死缝隙！零漏唤醒、零无效轮询** | 略重（每次等/醒需协同两把锁），且业务代码须全量改用 `condition_variable_any` + `interruptible_wait` |
 
-- **拆透 `custom_lock` 为什么能把缝隙 100% 焊死？（协议 + 锁契约 + 两步铁证）**
-  - **底层协议**：`std::condition_variable_any::wait(cl)` 接受任意提供 `lock()/unlock()` 的锁对象。
-    - 它**先把线程安全挂入等待队列后**再自动调 `cl.unlock()`，唤醒返回前自动调 `cl.lock()`。
-  - **锁所有权契约**：调用方进 `wait` 时**已持有用户锁 `lk`**，故 `custom_lock` 构造只补锁 `set_clear_mutex`。
-    - 退出时 `~custom_lock()` 也**只解锁 `set_clear_mutex`**，把重锁好的 `lk` 完整还给调用方（严守 `cv.wait(lk)` 进出均持锁的契约）。
-  - **两步铁证焊死缝隙**：
-    1. `custom_lock` 构造锁住 `set_clear_mutex` 并登记 `thread_cond_any = &cv`，**仍持锁调 `interruption_point()`**。
-    2. 此时外部 `set()` 只有两种可能：
-       - **情况 1：`set()` 早一步拿过 `set_clear_mutex`** → 互斥锁同步保证它解锁前写的 `flag = true` 必可见 → 立刻抛异常不睡！
-       - **情况 2：`set()` 后到** → 被挡在 `set_clear_mutex` 门外，直到 `cv.wait(cl)` 挂队并 `cl.unlock()` 放锁后才冲进来 `notify_all()`！
-  - **唤醒重锁与异常收尾**：唤醒前 `cl.lock()` 用 **`std::lock(self->set_clear_mutex, lk)`** 防死锁重拿两锁（见 [17.2 知识点5](./note_17_2_sharing_data_between_threads.md#id5)）。
-    - 无论正常返回还是抛异常，`~custom_lock()` 都会自动清零指针并解内部锁。
+- **3 步看懂门闩锁 `custom_lock` 怎么焊死缝隙（Williams 清单 9.12）**
+  1. **先反锁屋门再查旗**：调用方原本已锁着业务锁 `lk`；进 `interruptible_wait(cv, lk)` 后，`custom_lock` 构造时补锁内部门闩锁 `set_clear_mutex`、登记 `thread_cond_any = &cv`，**持着门闩锁再查一次 `interruption_point()`**。
+  2. **躺稳了才开门**：把联合锁 `cl` 交给 `cv.wait(cl)`——`std::condition_variable_any` 保证**先把线程安全挂进等待队列，再自动调 `cl.unlock()` 放开两把锁**。
+  3. **外部 `set()` 绝不打空**：外部调 `set()` 时会先设 `flag = true`，再去锁 `set_clear_mutex` 发 `notify_all()`：
+     - **早到**：在后台线程查断点前拿过门闩锁 → 互斥锁同步保证后台线程必见 `flag == true`，直接抛异常不睡！
+     - **晚到**：被挡在门闩锁外面，直到后台线程睡稳放锁后才冲进来 `notify_all()` → **100% 精准叫醒！**
+  - **醒来收尾**：唤醒前 `cl.lock()` 用 **`std::lock(self->set_clear_mutex, lk)`** 防死锁重拿两锁（见 [17.2 知识点5](./note_17_2_sharing_data_between_threads.md#id5)）；退出时 `~custom_lock()` 自动清零指针并**只解内部锁**（把已重锁的 `lk` 完好还给调用方）。
 
 **示例/实践**
 
-对比“朴素 `cv.wait` 竞态缝隙打空通知”与“`custom_lock` 持 `set_clear_mutex` 焊死缝隙”：
+对比“朴素 `cv.wait` 缝隙打空”与“`custom_lock` 门闩锁焊死缝隙”：
 
 ```mermaid
 sequenceDiagram
-    participant W as 等待线程
-    participant I as 中断线程 set()
-    Note over W,I: 朴素 cv.wait：存在竞态缝隙
+    participant W as 后台线程（等待方）
+    participant I as 外部线程 set()
+    Note over W,I: 朴素 cv.wait：缝隙打空睡死
     W->>W: 1. 查 flag==false，登记 thread_cond
     I->>W: 2. 缝隙内设 flag=true 并 notify_all（打空！）
-    W->>W: 3. 进入 cv.wait(lk) 带着 flag=true 永久睡死
-    Note over W,I: custom_lock + condition_variable_any：焊死缝隙
-    W->>W: 1. 锁 set_clear_mutex，登记 thread_cond_any
-    W->>W: 2. 持锁查 interruption_point() 为 false
-    I->>I: 3. set() 设 flag=true，但被挡在 set_clear_mutex 门外
-    W->>W: 4. cv.wait(cl) 挂入等待队列并 unlock 两把锁
-    I->>W: 5. 拿到 set_clear_mutex 立刻 notify_all（精准唤醒！）
+    W->>W: 3. 进入 cv.wait(lk) 顶着 flag=true 永久睡死
+    Note over W,I: condition_variable_any + custom_lock：门闩锁焊死
+    W->>W: 1. 锁 set_clear_mutex，登记指针并持锁查中断
+    I->>I: 2. set() 设 flag=true，但被挡在 set_clear_mutex 门外
+    W->>W: 3. cv.wait(cl) 睡稳挂队后，cl.unlock() 放开两把锁
+    I->>W: 4. 拿到 set_clear_mutex 立刻 notify_all（精准唤醒！）
 ```
 
-`interrupt_flag::set()`、`custom_lock` 与 `interruptible_wait` 核心实现（Williams 清单 9.12 简化，省方案 A 的 `thread_cond` 分支）：
+`interrupt_flag::set()`、`custom_lock` 与 `interruptible_wait` 核心实现（Williams 清单 9.12 简化）：
 
 ```cpp
 class interrupt_flag {
@@ -856,26 +841,15 @@ void interruptible_wait(std::condition_variable_any& cv, Lockable& lk) {
 }
 ```
 
-- **成员与符号说明**：
-  - `flag` / `thread_cond_any` / `set_clear_mutex`：中断标志位、登记中的条件变量指针、以及串行化 `set()` 与等待登记/清空的内部门闩锁。
-  - `cv` / `Lockable` / `lk`（构造形参 `c` / `l`）：用户等待的 `condition_variable_any` 与任意已锁对象（如 `unique_lock<mutex>`）。
-  - `self`（`s` 传入 `this`）与 `cl`：当前 `interrupt_flag` 指针，及捆绑 `lk` 与 `set_clear_mutex` 的联合锁对象。
-  - `this_thread_interrupt_flag` / `interruption_point()`：复用 [知识点7](#id7) 的线程局部标志实例与断点检查函数。
-- **关键执行细节拆解**：
-  - `set()` 先 `store(true)` 再锁 `set_clear_mutex`：早到时借锁同步让 `interruption_point()` 必见 `true`；后到时必等 `cl.unlock()` 后才通知。
-  - 末尾 `interruption_point()`：醒来即查中断；若抛 `thread_interrupted`，`~custom_lock()` 自动清零解内锁，并保持 `lk` 已锁还给调用方。
+- **关键点速读**：
+  - `Lockable` / `lk`：调用方已锁好的任意互斥锁（如 `unique_lock<mutex>`）；`cl` 把它和内部门闩锁 `set_clear_mutex` 捆在一起交给 `cv.wait(cl)`。
+  - `this_thread_interrupt_flag` 与 `interruption_point()` 复用 [知识点7](#id7)；醒来后末尾再调 `interruption_point()`，若抛异常，`~custom_lock()` 自动清零并只解内锁（保持 `lk` 已锁还给调用方）。
 
 **注意点**
 
-> ⚠️ **可中断等待的代价与落地边界**：
-> - **运行时代价**：方案 A 短超时有周期性唤醒切换开销且受 OS 时钟滴答精度限制；方案 B 的 `condition_variable_any` 体积与内部同步略重，且每次等/醒需协同管理两把锁。
-> - **调用方 / API 耦合代价**：
->   - 业务代码须放弃标准 `condition_variable` 与裸 `cv.wait(lk)`，全量改用 `condition_variable_any` + `interruptible_wait`（漏改仍睡死）。
->   - 仍须保留 `while (!pred())` 谓词循环防虚假唤醒——其他线程被中断触发的 `notify_all()` 同样会叫醒无关队友。
->   - 无法改写的第三方 `std::condition_variable` 或 `future::wait()` 等无锁阻塞接口，只能退回方案 A 短超时兜底。
->
-> 💡 **如何中断 `std::future::wait()` 等无法接管内部锁的阻塞调用？（Williams §9.2.5）**
-> - 只能退回方案 A 的短超时循环兜底（`uf` 为待等待的 `std::future<T>&`）：
+> ⚠️ **调用方耦合代价**：
+> - 业务代码必须放弃裸 `std::condition_variable` + `cv.wait(lk)`，全量改用 `std::condition_variable_any` + `interruptible_wait(cv, lk)`（漏改一处仍会睡死），且仍须包 `while (!pred())` 防虚假唤醒。
+> - 无法改写的第三方 `condition_variable` 或 **`std::future::wait()`** 等无锁阻塞调用，只能退回方案 A 的 **1ms 短超时循环**兜底（Williams §9.2.5，注意 `future::wait_for` 不传锁参数）：
 >   ```cpp
 >   template<typename T>
 >   void interruptible_wait(std::future<T>& uf) {
@@ -886,7 +860,6 @@ void interruptible_wait(std::condition_variable_any& cv, Lockable& lk) {
 >       interruption_point();
 >   }
 >   ```
-> - 注意 `future::wait_for` **不接收锁参数**，只传时长；每次最多等 1 个超时周期（或 1 个 OS 时钟滴答）即可响应中断。
 
 ---
 
