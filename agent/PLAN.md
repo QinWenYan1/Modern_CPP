@@ -1,10 +1,10 @@
 # 当前计划：第 17 章并发与并行十一步交付
 
-**截至 2026-12-18，已完成 8/11 步，当前在第 9 步，[17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md)（8 点）已获批写入工作区，等用户阅读确认后推进到第 10 步。** 17.1–17.9 九篇正式稿共 85 个知识点。
+**截至 2026-12-26，已完成 11/11 步（100%），第 17 章《并发与并行》（C++11/14，17.1–17.9 共 9 篇、85 个知识点）已全部交付、结案并完成全章收尾验收。** 原三篇旧笔记已退入 Git 历史，遗留问题 A1–A8 全部结案。
 
 ## 目标与交付方式
 
-前九步每步交付一篇面向初学者的 C++11/14/17 并发面试笔记，按用户阅读节奏推进。第十步集中处理遗留问题，第十一步统一更新导航并验收全章。前九项按**单篇交付且用户已指示推进**勾选。目前已写入 9 篇，已推进 8 篇（17.9 待阅读确认）。各篇仍待确认的技术或来源问题单列，九篇技术验收通过、遗留问题处理后才启动第十一步。
+前九步每步交付一篇面向初学者的 C++11/14 并发面试笔记（按 [A6](AUDIT.md#a6) 决定定型为 C++11/14，不引入 C++17 特性），按用户阅读节奏推进。第十步集中处理遗留问题，第十一步统一更新导航并验收全章。目前全部 9 篇已交付并收口（17.9 知识点 8 留待后续回看），遗留问题 A1–A8 已于第 10 步全部结案，第 11 步导航更新、跨篇链接升级与全章核验已全部完成。
 
 深度统一按面试要求：讲清问题、原因和解法思路，只摘关键代码片段，不整段复刻书中完整实现。新篇知识点顺序跟随 Williams 原书章节顺序，与前四篇已讲内容重复的小节不再展开，只做回链。
 
@@ -16,23 +16,23 @@
 
 <!-- plan-progress: 第17章并发与并行十一步交付 -->
 
-- [x] **1 · 交付[17.1 并发基础与线程管理](../Chapter17_concurrency_parallelism/note_17_1_thread_management.md)**（8 点）。解释并发与并行、线程状态及析构后果、传参和引用的生命周期、移动、异常与 RAII、线程标识、休眠及 `thread_local`。用户已读完并转入下一篇。早期用料与当前来源限制的差异见 [A4](AUDIT.md#a4)，历史来源仍待确认。
+- [x] **1 · 交付[17.1 并发基础与线程管理](../Chapter17_concurrency_parallelism/note_17_1_thread_management.md)**（8 点）。解释并发与并行、线程状态及析构后果、传参和引用的生命周期、移动、异常与 RAII、线程标识、休眠及 `thread_local`。用户已读完并转入下一篇。早期用料与页首统一问题已于第 10 步结案，见 [A4](AUDIT.md#a4)。
 - [x] **2 · 交付[17.2 共享数据与互斥同步](../Chapter17_concurrency_parallelism/note_17_2_sharing_data_between_threads.md)**（9 点）。区分竞态条件与数据竞争，比较锁与互斥量，解释多锁死锁、初始化与后续访问，以及容器、`const` 和 `shared_ptr` 的线程安全边界。用户认可文稿并转入下一篇。
 - [x] **3 · 交付[17.3 条件变量与线程协作](../Chapter17_concurrency_parallelism/note_17_3_condition_variables.md)**（9 点）。说明等待、释放锁、唤醒和重新加锁，区分条件与通知，覆盖虚假唤醒、错过通知、超时、通知选择、生产消费及关闭队列。用户看过队列例子后授权进入 17.4。
-- [x] **4 · 交付[17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md)**（9 点）。讲清 `promise/future/shared_future/packaged_task/async` 的分工，以及执行策略、等待和取值、异常传递、一次性通知、future 析构等待的条件。用户指示开始 17.5。知识点 1 的 `optional` 对照来源推迟到第 10 步（[A5](AUDIT.md#a5)）。
+- [x] **4 · 交付[17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md)**（9 点）。讲清 `promise/future/shared_future/packaged_task/async` 的分工，以及执行策略、等待和取值、异常传递、一次性通知、future 析构等待的条件。用户指示开始 17.5。知识点 1 的 `optional` 对照已于第 10 步获批保留为教学类比（[A5](AUDIT.md#a5)）。
 - [x] **5 · 交付[17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md)**（9 点）。材料：Williams §5.1.1–5.2.7（PDF 109–123 页）、Meyers Item 40（289 页起）、旧 17.3。依次讲普通 `++` 的读改写与数据竞争、原子不等于无锁也不等于单条指令、`atomic_flag` 自旋锁、`load/store/exchange` 与不可拷贝、CAS 成败与 `expected` 改写、`weak/strong` 与虚假失败、指针和整型的 `fetch_` 系列及复合表达式、自定义类型原子化条件与自由函数、`volatile` 不能同步。示例全部使用默认 `seq_cst`，内存序留到 17.6。用户已读完并指示推进到 17.6。
 - [x] **6 · 交付[17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md)**（12 点）。材料：Williams §5.1.1–5.1.3、§5.2.2–5.2.3、§5.3（PDF 109–112、115–119、123–152 页）、Meyers Item 40（292 页）、旧 17.3。依次讲内存模型与修改顺序、重排、同步发生、先行发生与消除数据竞争、六种内存序与 CAS 双序参数、`seq_cst`、`relaxed`、`release/acquire` 与 `acq_rel`、`consume`（简讲）、释放序列、栅栏与发布非原子数据（含自旋锁 `acquire/release` 回收），篇末知识点 12 单列旧 17.3 四种一致性模型与 C++ 内存序的概念辨析。用户已读完并指示推进到 17.7。
 - [x] **7 · 交付[17.7 并发数据结构：从加锁到无锁](../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md)**（11 点）。材料：Williams 第 6、7 章（PDF 153–229 页）。加锁部分讲设计准则（§6.1）、细粒度锁队列（§6.2.3）、查询表与链表的锁粒度（§6.3），§6.2.1–6.2.2 已在 17.2、17.3 讲过只回链。无锁部分讲阻塞、非阻塞有锁、无锁与无等待进度保证、利弊、无锁栈 CAS 循环、内存回收难题、风险指针、双引用计数、内存序优化、ABA 与线程互助。审阅期补齐了因果断层与短句分层。用户已读完并指示推进到 17.8。
 - [x] **8 · 交付[17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md)**（10 点）。材料：Williams 第 8 章（PDF 231–275 页）、Meyers Item 35–36（PDF 259–266 页），及用户要求增补的 C++11 内存对齐与填充对比。讲三种划分工作方式、硬件并发数与超额认购、缓存乒乓与伪共享、数据紧凑与访问模式、内存对齐与填充、并行算法异常安全、Amdahl 定律、隐藏延迟与提高响应、并行 `for_each` / `find` / `partial_sum`。C++17 执行策略不写，见 [A6](AUDIT.md#a6)。用户已读完并指示推进到 17.9。
-- [ ] **9 · 交付[17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md)**（8 点，已写入，待用户阅读确认）。材料：Williams 第 9 章（PDF 277–303 页）、Meyers Item 35–37（PDF 259–263、267、272–275 页）与旧第 17 章 README 习题 1。线程池部分讲最简单线程池与成员顺序、提交返回 `future` 与 `function_wrapper`、面试通用变参 `enqueue` + CV 优雅关池（覆盖旧 README 习题 1）、等待依赖任务死锁与 `run_pending_task()`、本地队列降竞争、工作窃取（配高清图）；中断部分讲协作式中断与 `condition_variable_any` 中断阻塞等待（2 点）。
-- [ ] **10 · 集中处理遗留问题**。逐项向用户提交 [A1](AUDIT.md#a1)、[A2](AUDIT.md#a2)、[A4](AUDIT.md#a4)、[A5](AUDIT.md#a5)、[A6](AUDIT.md#a6)、[A7](AUDIT.md#a7)、[A8](AUDIT.md#a8) 及期间新登记问题的原文、拟改与理由，按用户决定处理并记录验证结果。
-- [ ] **11 · 统一更新导航并验收全章**。更新[第 17 章 README](../Chapter17_concurrency_parallelism/README.md)、[根 README](../README.md)及其他受影响的 README，补齐跨篇及上下章链接。核查路径、锚点、返回链接和旧内容去向，列明涉及 AGENTS.md 或 CLAUDE.md 的必要调整。
+- [x] **9 · 交付[17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md)**（8 点）。材料：Williams 第 9 章（PDF 277–303 页）、Meyers Item 35–37（PDF 259–263、267、272–275 页）与旧第 17 章 README 习题 1。线程池部分讲最简单线程池与成员顺序、提交返回 `future` 与 `function_wrapper`、面试通用变参 `enqueue` + CV 优雅关池（覆盖原书习题 1）、等待依赖任务死锁与 `run_pending_task()`、本地队列降竞争、工作窃取（配高清图）；中断部分讲协作式中断与 `condition_variable_any` 中断阻塞等待（2 点）。2026-12-26 用户已完成核心主体阅读（知识点 1–7）并授权收尾，知识点 8（阻塞等待中断细节）留待后续按需回看。
+- [x] **10 · 集中处理遗留问题**。2026-12-26 按用户决定结案 [A1](AUDIT.md#a1)–[A8](AUDIT.md#a8) 全部八项问题：删除被完全替代的三篇旧笔记（Git 历史永久保留，结案 A1/A2/A7/A8）、统一 17.1 正式页首并清理 17.1/17.6 旧链（A4，历史溯源保留于[来源台账](sources/chapter17.md#s17-1)）、批准保留 17.4 `#id1` `std::optional` 教学类比（A5）、确认 C++17 特性保持不写使本章定型为 C++11/14 并发（A6）；A3 已于 2026-11-29 修订核验结案。
+- [x] **11 · 统一更新导航并验收全章**。2026-12-26 重写[第 17 章 README](../Chapter17_concurrency_parallelism/README.md)（覆盖 17.1–17.9、并发工具速查表与原书两道习题落点）、更新[根 README](../README.md) 第 17 章导航摘要、升级 17.5/17.7/17.8 共 5 处跨篇相对链接、同步更新 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md) 及 `agent/` 交接文档，并完成全章文件名、链接、锚点与高清配图自动化验收。
 
 <!-- /plan-progress -->
 
 ## 当前步骤与验证记录
 
-17.9 正式文件 `note_17_9_thread_pools_and_thread_interruption.md` 与配图 `images/thread_pool_work_stealing.png` 已落盘（8 点，813 行，锚点、相对链接与[来源台账](sources/chapter17.md#s17-9)已同步），等待用户阅读完成并指示推进至第 10 步（集中处理遗留问题）。
+第 17 章十一步交付计划已于 2026-12-26 全部完结（11/11），当前无进行中的第 17 章遗留任务；17.9 知识点 8 留待用户后续按需回看。
 
 | 核对日期 | 对象 | 实际结果与待确认内容 |
 |---|---|---|
@@ -52,5 +52,6 @@
 | 2026-12-16 | 17.7 审阅收尾 & 17.8 正式稿 | 17.7 审阅期按反馈润色了知识点 1、3、5、7–11，沉淀“不断因果链 + 必答然后呢 + 代码下补类型意象”到 `deliver-note` 技能；用户确认读完 17.7 并推进至第 8 步。起草并获用户批准将 17.8 写入正式文件 `note_17_8_designing_concurrent_code_and_performance.md`（9 点，533 行），同步更新[来源台账](sources/chapter17.md#s17-8)（全章 76 项）。覆盖 Williams 第 8 章（PDF 231–275 页）与 Meyers Item 35–36（PDF 259–266 页），旧笔记未使用，C++17 执行策略按 [A6](AUDIT.md#a6) 留空。全部可执行示例补齐外壳以 Apple Clang C++11 (`-Wall -Wextra -pthread`) 零警告编译运行通过；文件名、9/9 标题锚点及全部本地链接核验通过。整篇阅读确认待用户反馈。 |
 | 2026-12-17 | 17.8 审阅增补 & 绘图技能 | 审阅期润色了知识点 2（OS 时间片轮转原因与 `std::min` 两头封死）、知识点 3（缓存行定义与缓存乒乓 3 步）、知识点 4（编程绘制高清图 `images/matrix_blocking_comparison.png`）；沉淀高清编程绘图工作流为新项目技能 `draw-note-diagram` 并接入 `deliver-note` / `AGENTS.md` / `CLAUDE.md`。按用户要求在知识点 4 后增补知识点 5《内存对齐与内存填充》（配高清图 `images/alignment_vs_padding.png`，原 5–9 顺延为 6–10，全篇 10 点，全章 77 项），`PaddedCounter`/`AlignedCounter` 以 Apple Clang C++11 实测通过，10/10 标题锚点、图片路径与来源台账复核通过。整篇阅读确认待用户反馈。 |
 | 2026-12-18 | 17.8 审阅推进 & 17.9 正式稿 | 17.8 审阅期重写 `#id4` 树节点指针避伪共享提示并润色 `#id6` 栈展开解释，用户确认读完并推进至第 9 步。起草并获用户批准将 17.9 写入正式文件 `note_17_9_thread_pools_and_thread_interruption.md`（8 点，813 行）与配图 `images/thread_pool_work_stealing.png`，同步更新[来源台账](sources/chapter17.md#s17-9)（全章 85 项）。覆盖 Williams 第 9 章（PDF 277–303 页）、Meyers Item 35–37（PDF 259–263、267、272–275 页）与旧章 README 习题 1，三篇旧笔记未使用，不引入 C++17/20 特性；全部 6 组核心 C++11 代码模式补齐外壳以 Apple Clang 16.0.0 (`-Wall -Wextra -pthread`) 零警告编译运行通过；文件名、8/8 标题锚点、图片路径及全部本地链接核验通过。整篇阅读确认待用户反馈。 |
+| 2026-12-26 | 第 9–11 步收尾（全章 17.1–17.9） | 用户完成 17.9 核心主体阅读（知识点 8 留待后续回看）并授权收尾。① 第 10 步结案 [A1](AUDIT.md#a1)–[A8](AUDIT.md#a8)：删除旧三篇笔记（Git 历史永久保留，结案 A1/A2/A7/A8）；统一 17.1 正式页首并清理 17.1/17.6 共 3 处旧链（A4，历史起草依据保留于[来源台账](sources/chapter17.md#s17-1)）；批准保留 17.4 `#id1` `std::optional` 教学类比（A5）；确认不写 C++17 特性使本章定型为 C++11/14 并发（A6）；`AUDIT.md` 与 `sources/chapter17.md` 旧稿链接全部转为纯文本历史引注。② 第 11 步全章收尾：重写[第 17 章 README](../Chapter17_concurrency_parallelism/README.md)、更新[根 README](../README.md) 第 17 章导航摘要、升级 17.5/17.7/17.8 共 5 处跨篇链接、同步更新 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、[STATE.md](STATE.md) 与本计划。17.2/17.3/17.4/17.9 零行改动，17.1/17.5/17.6/17.7/17.8 仅动白名单页首/链接微调，零正文篡改；全章文件名、链接、锚点与 3 张高清 PNG 配图完成自动化验收。第 17 章十一步计划全部完结（11/11）。 |
 
-旧 17.1 的析构表述和旧 17.2 的条件变量表述分别登记在 [A1](AUDIT.md#a1)、[A2](AUDIT.md#a2)，统一在第 10 步提交用户决定。协作资料搭建结果和验证证据留在[项目状态](STATE.md#handoff-setup)。
+原登记的 [A1](AUDIT.md#a1)–[A8](AUDIT.md#a8) 已全部结案。协作资料搭建结果和验证证据留在[项目状态](STATE.md#handoff-setup)。

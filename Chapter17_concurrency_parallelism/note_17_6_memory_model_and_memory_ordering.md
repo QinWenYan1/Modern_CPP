@@ -862,7 +862,7 @@ void unlock() { flag.clear(std::memory_order_release); }                // 临�
 
 > ⚠️ 面试时如果被问“C++ 的 `memory_order` 有哪几种”，应直接回答 **6 种选项（3 大模型：`seq_cst`、`acquire/release` 系列、`relaxed`）**；被问“分布式/并发中的四种一致性模型”时再回答**线性 > 顺序 > 因果 > 最终**，切勿把两套术语混成一套。
 
-> 🔄 这一辨析承接旧笔记 [17.3 知识点5](./note_17_3_atomic_and_memory_model.md#id5)，帮助你把先前读过的四种一致性模型和本章 Williams 的 C++11 内存模型准确对齐。
+> 🔄 这一辨析承接《现代 C++ 教程》第 7 章中的四种一致性模型，帮助你将其与本章 Williams 的 C++11 内存模型准确对齐。
 
 ---
 

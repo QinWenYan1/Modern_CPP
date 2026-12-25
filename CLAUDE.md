@@ -15,7 +15,7 @@ This is a **C++ learning notes repository** — structured Markdown study notes 
 Content has two sources:
 
 - **Chapters 1–16 (Parts 1–3: 基础 / 标准库 / 类和面向对象)** — notes for *C++ Primer (5th Edition)*, complete.
-- **第 17 章及以后（C++ 拓展）**。原第 17 章笔记参考《现代 C++ 教程：高速上手 C++》第 7 章。并发笔记的重组使用[当前已授权材料](agent/STATE.md)。第 18 章介绍静态库、动态库和 CMake。
+- **第 17 章及以后（C++ 拓展）**：第 17 章（`Chapter17_concurrency_parallelism/`）为**并发与并行**，包含 9 篇已完成的 C++11/14 并发笔记（`17.1`–`17.9`，共 85 个知识点，依据 Anthony Williams《C++ 并发编程实战》C++11 第一版与 Scott Meyers *Effective Modern C++* 编写，材料细目见[项目状态](agent/STATE.md)与[来源对照](agent/sources/chapter17.md)）；原参考《现代 C++ 教程》第 7 章的三篇旧笔记已退入 Git 历史保留。第 18 章介绍静态库、动态库和 CMake。
 
 ## Content organization
 
@@ -29,7 +29,7 @@ ChapterNN_topic/
     └── exercise_N_M.cpp               # Naming: exercise_<chapter>_<number>.cpp
 ```
 
-- 第 1–16 章的基础笔记已完成。第 17 章原三篇和重组稿并存，交接位置见[项目状态](agent/STATE.md)。第 18 章按材料分步整理。
+- 第 1–16 章的基础笔记已完成；第 17 章 `17.1`–`17.9` 共 9 篇 C++11/14 并发笔记已完成（原三篇旧笔记已退入 Git 历史），状态记录见[项目状态](agent/STATE.md)；第 18 章按材料分步整理。
 - Each chapter README links to its notes and to the previous/next chapter and root README.
 - Derive each section note's filename from its H1 using `note_<chapter>_<section>_<full_english_title>.md`. Keep every word of the parenthesized English title in its original order and spelling, lowercase it, and use underscores between words. For example, `17.4 异步任务与结果传递 (Asynchronous Tasks and Futures)` maps to `note_17_4_asynchronous_tasks_and_futures.md`. Check the match before delivery.
 - Exercise filenames use the pattern `exercise_<chapter>_<number>.cpp`; grouped exercises use ranges (e.g., `exercise_12_6-7.cpp`).

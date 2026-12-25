@@ -1,6 +1,6 @@
 # 项目状态
 
-最后核对日期为 2026-12-18。**当前在第 9 步，[17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md)（8 点）已写入工作区，等待用户阅读确认后推进到第 10 步。** 17.1–17.8 已交接，九篇正式文稿共 85 个知识点。整章采用 2026-11-29 批准的十一步计划，第 5–9 步按 Williams 书序排列。[当前计划](PLAN.md#eleven-steps)
+最后核对日期为 2026-12-26。**第 17 章十一步交付计划已全部完成（11/11）：17.1–17.9 共 9 篇正式笔记（85 个知识点，定型为 C++11/14 并发）已全部交付并完成全章收尾验收，遗留问题 A1–A8 全部结案，旧三篇笔记已退入 Git 历史。** [当前计划](PLAN.md#eleven-steps)
 
 ## 内容地图
 
@@ -8,29 +8,29 @@
 
 | 第 17 章重组文稿 | 工作树核实情况 | 用户阅读与交接 |
 |---|---|---|
-| [17.1 并发基础与线程管理](../Chapter17_concurrency_parallelism/note_17_1_thread_management.md) | 8 点，文件自述为候选稿，仍保留早期用料说明 | 用户曾表示读完并进入下一篇。历史用料与现行限制的差异见[问题账本](AUDIT.md#a4)。 |
+| [17.1 并发基础与线程管理](../Chapter17_concurrency_parallelism/note_17_1_thread_management.md) | 8 点，2026-12-26 按 A4 统一为正式版页首并清理 2 处旧稿过渡链 | 用户已读完并进入下一篇；历史起草来源保留于[来源对照](sources/chapter17.md#s17-1)，[问题 A4](AUDIT.md#a4) 已结案。 |
 | [17.2 共享数据与互斥同步](../Chapter17_concurrency_parallelism/note_17_2_sharing_data_between_threads.md) | 9 点，涵盖数据竞争、锁与接口设计 | 用户认可本次笔记并转入下一篇。 |
 | [17.3 条件变量与线程协作](../Chapter17_concurrency_parallelism/note_17_3_condition_variables.md) | 9 点，已写入等待、通知、队列和关闭流程 | 用户审阅过队列例子，随后授权进入 17.4。 |
-| [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户指示开始 17.5。知识点 1 的 `optional` 来源问题推迟到第 10 步。 |
-| [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对；审阅期润色了知识点 3、5、8、9 的表述 | 用户已读完并指示推进到 17.6。 |
-| [17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md) | 12 点已写入，审阅期补齐 Mermaid 图并按三样简化工序重构了知识点 1、4、10、11。12 个锚点在来源台账均有对应入口。 | 用户已读完并指示推进到 17.7。 |
-| [17.7 并发数据结构：从加锁到无锁](../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md) | 11 点已写入，审阅期补齐知识点 1、3、5、7–11 的因果链与短句分层；文件名、`#id1`–`#id11` 锚点与来源台账已核对 | 用户已读完并指示推进到 17.8。 |
-| [17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md) | 10 点已写入（含用户要求增补的内存对齐与填充；审阅期润色 `#id4` 树节点指针避伪共享提示），配 2 张高清 PNG 与 5 张 Mermaid 图；文件名、`#id1`–`#id10` 锚点与来源台账已同步核对 | 用户已读完并指示推进到 17.9。 |
-| [17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md) | 8 点已获批写入，配工作窃取高清 PNG 与 4 张 Mermaid 图；文件名、`#id1`–`#id8` 锚点、图片路径与来源台账已同步核对 | 用户刚批准落盘，等待阅读确认后推进至第 10 步。 |
+| [17.4 异步任务与结果传递](../Chapter17_concurrency_parallelism/note_17_4_asynchronous_tasks_and_futures.md) | 9 点，当前版知识点 5 的两种加法均已运行得到 7 | 用户指示开始 17.5；知识点 1 的 `optional` 对比已于 2026-12-26 获批保留为教学类比（[问题 A5](AUDIT.md#a5) 已结案）。 |
+| [17.5 原子类型与原子操作](../Chapter17_concurrency_parallelism/note_17_5_atomic_types_and_operations.md) | 9 点，已写入工作区，文件名及 `#id1`–`#id9` 锚点已核对；审阅期润色知识点 3、5、8、9，2026-12-26 升级 3 处跨篇链接 | 用户已读完并指示推进到 17.6。 |
+| [17.6 内存模型与内存序](../Chapter17_concurrency_parallelism/note_17_6_memory_model_and_memory_ordering.md) | 12 点已写入，审阅期补齐 Mermaid 图并按三样简化工序重构知识点 1、4、10、11；2026-12-26 清理 1 处旧 17.3 死链 | 用户已读完并指示推进到 17.7。 |
+| [17.7 并发数据结构：从加锁到无锁](../Chapter17_concurrency_parallelism/note_17_7_concurrent_data_structures_from_locks_to_lock_free.md) | 11 点已写入，审阅期补齐知识点 1、3、5、7–11 的因果链与短句分层；2026-12-26 升级 1 处跨篇链接 | 用户已读完并指示推进到 17.8。 |
+| [17.8 并发代码设计与性能](../Chapter17_concurrency_parallelism/note_17_8_designing_concurrent_code_and_performance.md) | 10 点已写入（含用户要求增补的内存对齐与填充；审阅期润色 `#id4` 树节点指针避伪共享提示），配 2 张高清 PNG 与 5 张 Mermaid 图；2026-12-26 升级 1 处跨篇链接 | 用户已读完并指示推进到 17.9。 |
+| [17.9 线程池与线程中断](../Chapter17_concurrency_parallelism/note_17_9_thread_pools_and_thread_interruption.md) | 8 点已写入，配工作窃取高清 PNG 与 4 张 Mermaid 图；文件名、`#id1`–`#id8` 锚点、图片路径与来源台账已同步核对 | 2026-12-26 用户已完成核心主体阅读（知识点 1–7）并授权全章收尾；知识点 8 留待后续按需回看。 |
 
 上表的点数来自文稿。用户允许继续阅读下一篇与技术验收分别记录。各点的出处、证据强度和待确认事项见[第 17 章来源对照](sources/chapter17.md)。
 
 ## 已确认的协作约定
 
-- 第 17 章围绕 C++11/14/17 面试主干，每轮按用户阅读速度推进一篇或一处修改。用户要讨论、解释或看草稿时在聊天交付，获准写入后再改对应范围。示例可由 Agent 核查，用户无需做编程练习。
-- 新知识限于用户提供的两份 PDF 及三篇原始旧笔记。PDF 文件名、版本辨别、页码口径和存放位置说明在[来源对照](sources/chapter17.md)维护。两份 PDF 均为 C++11/14 版本，C++17 专有内容缺少出处时不写，登记为遗留问题。三篇原始材料分别是[线程基础](../Chapter17_concurrency_parallelism/note_17_1_thread_basics.md)、[同步原语](../Chapter17_concurrency_parallelism/note_17_2_synchronization_primitives.md)和[原子操作与内存模型](../Chapter17_concurrency_parallelism/note_17_3_atomic_and_memory_model.md)。
+- 第 17 章原定围绕 C++11/14/17 面试主干，2026-12-26 按 [A6](AUDIT.md#a6) 决定定型为 C++11/14 并发，每轮按用户阅读速度推进一篇或一处修改。用户要讨论、解释或看草稿时在聊天交付，获准写入后再改对应范围。示例可由 Agent 核查，用户无需做编程练习。
+- 新知识限于用户提供的两份 PDF 及三篇原始旧笔记。PDF 文件名、版本辨别、页码口径和存放位置说明在[来源对照](sources/chapter17.md)维护。两份 PDF 均为 C++11/14 版本，按 [A6](AUDIT.md#a6) 决定本章保持不写 C++17 专有内容。三篇原始历史材料分别为 `note_17_1_thread_basics.md`（线程基础）、`note_17_2_synchronization_primitives.md`（同步原语）和 `note_17_3_atomic_and_memory_model.md`（原子操作与内存模型），已由重组后的 17.1–17.9 完全替代，并于 2026-12-26 经用户批准删除、退入 Git 历史永久保留。
 - **每个知识点的来源写两份**，一份在聊天里供用户逐点检查，一份在 `agent/` 里供交接。按实际采纳、原文已读、仅目录定位及教学改编作区分。历史材料不足就标待确认。正式笔记正文专注讲解。
 - 修改旧知识点的标题、编号、位置、正文、代码、表格或图片前，按篇列出原文、拟改和理由并申请批准。用户自己修改过的段落以当前工作树为准。发现问题先登记；记录问题不会授予修改权限。
 - 每篇交付时在聊天报告本次改动、逐点材料、逐项验收和待申请修改。验收分为通过、待确认、未完成，分别核查主题覆盖、技术准确性、原文保护、格式链接和来源追溯。
 
 ## 整体路线及恢复条件
 
-第 17 章按九篇笔记、一次遗留问题集中处理和一次全章导航验收推进。新篇顺序跟随 Williams 原书：17.5 原子（第 5.2 节）、17.6 内存序（第 5.3 节）、17.7 加锁与无锁数据结构（第 6、7 章）、17.8 设计与性能（第 8 章）、17.9 线程池与中断（第 9 章）。深度按面试要求，只摘关键片段。完整步骤、各篇专项验收和当前执行位置集中在[第 17 章十一步计划](PLAN.md#eleven-steps)。旧稿和重组稿并存，各层级 README 留到第 11 步统一更新。遗留问题（含暂缓的旧文修改）统一在第 10 步处理，见[问题账本](AUDIT.md)。
+第 17 章按九篇笔记、一次遗留问题集中处理和一次全章导航验收推进。新篇顺序跟随 Williams 原书：17.5 原子（第 5.2 节）、17.6 内存序（第 5.3 节）、17.7 加锁与无锁数据结构（第 6、7 章）、17.8 设计与性能（第 8 章）、17.9 线程池与中断（第 9 章）。深度按面试要求，只摘关键片段。完整步骤、各篇专项验收与收尾记录集中在[第 17 章十一步计划](PLAN.md#eleven-steps)。截至 2026-12-26，全章十一步计划已全部完结（11/11）：旧三篇已退入 Git 历史，遗留问题 A1–A8 全部结案（见[问题账本](AUDIT.md)），各层级 README、跨篇链接与仓库指引均已统一更新；后续仅按用户需要回看 17.9 `#id8`、补充习题或开展新章节。
 
 <a id="handoff-setup"></a>
 ## 已完成的协作资料搭建
