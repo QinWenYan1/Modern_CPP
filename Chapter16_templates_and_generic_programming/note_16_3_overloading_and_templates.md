@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 第16章第3节 | 本节涵盖：函数模板重载规则、模板与非模板函数匹配、特例化与优先级、声明作用域对重载的影响
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -420,3 +422,7 @@ string debug_rep(const char*);
 template <typename T> string debug_rep(const T &t) { /*...*/ }
 // ... 其他定义
 ```
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

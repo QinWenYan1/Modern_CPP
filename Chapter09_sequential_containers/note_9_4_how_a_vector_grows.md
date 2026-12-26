@@ -2,34 +2,7 @@
 
 > 来源说明：《C++ Primer》第9.4节 | 本节涵盖：vector的内存增长机制、容量管理成员函数、size与capacity的区别
 
----
-
-## 🗺️ 知识体系图
-
-```mermaid
-graph TD
-    A[vector内存增长机制] --> B[内存连续性要求]
-    A --> C[插入元素的重新分配过程]
-    A --> D[性能优化策略]
-    B --> B1[随机访问存储结构]
-    C --> C1[申请新内存]
-    C --> C2[移动元素]
-    C --> C3[释放旧内存]
-    D --> D1[超额分配策略]
-    D --> D2[减少重分配次数]
-    E[容量管理接口] --> E1[capacity成员]
-    E --> E2[reserve成员]
-    E --> E3[shrink_to_fit成员]
-    E1 --> E1a[查询当前容量]
-    E2 --> E2a[预分配内存]
-    E3 --> E3a[回收多余内存]
-    E2a --> E2a1[非强制性]
-    E3a --> E3a1[实现可忽略]
-    F[核心概念区分] --> F1[size]
-    F --> F2[capacity]
-    F1 --> F1a[实际元素数量]
-    F2 --> F2a[可容纳最大数量]
-```
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 ---
 
@@ -448,3 +421,7 @@ cout << "ivec: size: " << ivec.size()
 1. `capacity() >= size()` 永远成立
 2. `reserve(n)`不改变size，仅当n>capacity时生效
 3. `shrink_to_fit()`是请求，实现可忽略
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

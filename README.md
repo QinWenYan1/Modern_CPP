@@ -9,8 +9,8 @@
 
 ## 📑 目录
 
-- [📖 章节导航](#-关于c-primer与章节导航)
-- [🗂️ 仓库结构](#️-仓库结构)
+- [📖 章节导航](#-章节导航)
+- [🗂️ 仓库结构](#-仓库结构)
 - [📋 C++学习小节笔记生成指南（大模型专用）](#-c-学习小节笔记生成指南大模型专用)
 - [📋 C++章节总结笔记生成指南（大模型专用）](#-c-章节总结笔记生成指南大模型专用)
 - [📋 C++exercise纠错评分生成指南（大模型专用）](#-c-exercise纠错评分生成指南大模型专用)
@@ -24,7 +24,7 @@
 #### 第一部分：基础
 - [第 1 章：开始](./Chapter01_get_started/README.md) — `main()`, `iostream`, `cin`, `cout`, 编译运行
 - [第 2 章：变量和基本类型](./Chapter02_variable_type/README.md) — 变量, 类型, `const`, 引用, 指针
-- [第 3 章：字符串、向量和数组](./Chapter03_String_Vector_Array/README.md) — `string`, `vector`, 数组, 迭代器
+- [第 3 章：字符串、向量和数组](./Chapter03_string_vector_array/README.md) — `string`, `vector`, 数组, 迭代器
 - [第 4 章：表达式](./Chapter04_expression/README.md) — 运算符, 类型转换, `cast`
 - [第 5 章：语句](./Chapter05_statement/README.md) — `if`, `switch`, `for`, `while`, `try-catch`
 - [第 6 章：函数](./Chapter06_functions/README.md) — 函数, 参数传递, 重载, `Lambda`

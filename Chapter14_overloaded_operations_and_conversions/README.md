@@ -58,10 +58,10 @@
 <details>
 <summary><b>🎯 基本概念</b></summary>
 
-- [运算符重载规则](./note_14_1_basic_concepts.md)
-- [成员函数 vs 非成员函数](./note_14_1_basic_concepts.md)
-- [不能重载的运算符](./note_14_1_basic_concepts.md)
-- [运算符优先级与结合性](./note_14_1_basic_concepts.md)
+- [运算符重载规则](./note_14_1_basic_concept.md)
+- [成员函数 vs 非成员函数](./note_14_1_basic_concept.md)
+- [不能重载的运算符](./note_14_1_basic_concept.md)
+- [运算符优先级与结合性](./note_14_1_basic_concept.md)
 
 </details>
 
@@ -98,9 +98,9 @@
 <details>
 <summary><b>🔢 下标运算符</b></summary>
 
-- [operator[] 重载](./note_14_5_subscript_operator.md)
-- [const 与非 const 版本](./note_14_5_subscript_operator.md)
-- [下标类型](./note_14_5_subscript_operator.md)
+- [operator[] 重载](./note_14_5_subscript_operators.md)
+- [const 与非 const 版本](./note_14_5_subscript_operators.md)
+- [下标类型](./note_14_5_subscript_operators.md)
 
 </details>
 
@@ -125,21 +125,21 @@
 <details>
 <summary><b>📞 函数调用运算符</b></summary>
 
-- [operator() 重载](./note_14_8_function_call_operator.md)
-- [函数对象](./note_14_8_function_call_operator.md)
-- [含状态的函数对象](./note_14_8_function_call_operator.md)
-- [Lambda 是函数对象](./note_14_8_function_call_operator.md)
-- [标准库函数对象](./note_14_8_function_call_operator.md)
+- [operator() 重载](./note_14_8_function_call_operators.md)
+- [函数对象](./note_14_8_function_call_operators.md)
+- [含状态的函数对象](./note_14_8_function_call_operators.md)
+- [Lambda 是函数对象](./note_14_8_function_call_operators.md)
+- [标准库函数对象](./note_14_8_function_call_operators.md)
 
 </details>
 
 <details>
 <summary><b>🔄 类型转换运算符</b></summary>
 
-- [类型转换运算符 operator type()](./note_14_9_overloading_conversions_and_operators.md)
-- [explicit 类型转换](./note_14_9_overloading_conversions_and_operators.md)
-- [避免二义性](./note_14_9_overloading_conversions_and_operators.md)
-- [转换与运算符重载](./note_14_9_overloading_conversions_and_operators.md)
+- [类型转换运算符 operator type()](./note_14_9_overloading_conversions_operators.md)
+- [explicit 类型转换](./note_14_9_overloading_conversions_operators.md)
+- [避免二义性](./note_14_9_overloading_conversions_operators.md)
+- [转换与运算符重载](./note_14_9_overloading_conversions_operators.md)
 
 </details>
 

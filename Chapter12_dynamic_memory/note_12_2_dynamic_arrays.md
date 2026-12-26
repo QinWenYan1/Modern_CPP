@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 12.2 | 本节涵盖：如何分配、初始化、管理和释放动态数组，以及如何使用allocator类进行更灵活的内存管理。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -342,3 +344,7 @@ uninitialized_fill_n(q, vi.size(), 42);
 * **`allocator<T>`**：`allocate`（分配）、`construct`（构造）、`destroy`（析构）、`deallocate`（释放）。搭配`uninitialized_copy`/`uninitialized_fill_n`使用。
 
 **记忆口诀**：容器优先效率高，new返指针非数组，配套delete不能少，智能指针分工明（unique直接管，shared要定删），allocator分构造，精细管理内存好。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

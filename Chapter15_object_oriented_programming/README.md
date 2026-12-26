@@ -143,19 +143,19 @@ public/protected/private 继承、using 声明改变访问权限
 <details>
 <summary><b>📦 容器与继承</b></summary>
 
-- [容器中不能存放不同类型对象](./note_15_8_containers_and_inheritance.md)
-- [使用智能指针管理](./note_15_8_containers_and_inheritance.md)
-- [vector<shared_ptr<Base>>](./note_15_8_containers_and_inheritance.md)
+- [容器中不能存放不同类型对象](./note_15_8_container_and_inheritance.md)
+- [使用智能指针管理](./note_15_8_container_and_inheritance.md)
+- [vector<shared_ptr<Base>>](./note_15_8_container_and_inheritance.md)
 
 </details>
 
 <details>
 <summary><b>📖 文本查询程序再探</b></summary>
 
-- [面向对象设计](./note_15_9_text_query_program_revisited.md)
-- [Query_base 抽象基类](./note_15_9_text_query_program_revisited.md)
-- [WordQuery/NotQuery/AndQuery/OrQuery](./note_15_9_text_query_program_revisited.md)
-- [eval 虚函数](./note_15_9_text_query_program_revisited.md)
+- [面向对象设计](./note_15_9_text_queries_revisited.md)
+- [Query_base 抽象基类](./note_15_9_text_queries_revisited.md)
+- [WordQuery/NotQuery/AndQuery/OrQuery](./note_15_9_text_queries_revisited.md)
+- [eval 虚函数](./note_15_9_text_queries_revisited.md)
 
 </details>
 
@@ -301,6 +301,7 @@ cout << basket.back()->net_price(15) << endl;  // 调用 Bulk_quote::net_price
 ## 🔗 相关链接
 
 ← [上一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md)  
+→ [下一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md)  
 ↑ [返回根目录](../README.md)
 
 ---

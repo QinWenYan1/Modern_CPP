@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer Chapter 11 | 本节涵盖：关联容器与顺序容器的核心区别，以及 `map` 和 `set` 的基本用法。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -190,3 +192,7 @@ while (cin >> word)
 * **头文件**：有序容器在`<map>`/`<set>`；无序容器在`<unordered_map>`/`<unordered_set>`。
 
 **记忆口诀**：`map`一对，`set`一个；`multi`可重，`unordered`不排；访问靠键，查找飞快。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

@@ -48,11 +48,11 @@
 <details>
 <summary><b>🏗️ 定义抽象数据类型</b></summary>
 
-- [类定义](./note_7_1_defining_abstract_data_types.md)
-- [成员函数](./note_7_1_defining_abstract_data_types.md)
-- [this 指针](./note_7_1_defining_abstract_data_types.md)
-- [const 成员函数](./note_7_1_defining_abstract_data_types.md)
-- [类作用域与成员函数](./note_7_1_defining_abstract_data_types.md)
+- [类定义](./note_7_1_defining_abstract_data_type.md)
+- [成员函数](./note_7_1_defining_abstract_data_type.md)
+- [this 指针](./note_7_1_defining_abstract_data_type.md)
+- [const 成员函数](./note_7_1_defining_abstract_data_type.md)
+- [类作用域与成员函数](./note_7_1_defining_abstract_data_type.md)
 
 </details>
 
@@ -104,9 +104,9 @@
 <details>
 <summary><b>🌐 类的静态成员</b></summary>
 
-- [静态数据成员](./note_7_6_static_class_members.md)
-- [静态成员函数](./note_7_6_static_class_members.md)
-- [静态成员定义与初始化](./note_7_6_static_class_members.md)
+- [静态数据成员](./note_7_6_static_class_member.md)
+- [静态成员函数](./note_7_6_static_class_member.md)
+- [静态成员定义与初始化](./note_7_6_static_class_member.md)
 - [静态变量的使用场景与默认初始化](./note_7_6_static_class_member.md#id12)
 - [static 在 C 和 C++ 中的区别与作用](./note_7_6_static_class_member.md#id11)
 

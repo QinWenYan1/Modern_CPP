@@ -2,34 +2,7 @@
 
 > 来源说明：C++ Primer 9.5节 | 本节涵盖：string类的构造函数、修改操作、搜索功能、比较函数和数值转换
 
----
-
-## 🗺️ 知识体系图
-
-```mermaid
-graph TD
-    A[string额外操作] --> B[构造函数]
-    A --> C[修改操作]
-    A --> D[搜索操作]
-    A --> E[比较函数]
-    A --> F[数值转换]
-    
-    B --> B1[三种额外构造函数]
-    B --> B2[substr子串提取]
-    
-    C --> C1[assign和insert]
-    C --> C2[append和replace]
-    C --> C3[多种重载版本]
-    
-    D --> D1[六种搜索函数]
-    D --> D2[搜索起始位置]
-    D --> D3[向后搜索]
-    
-    E --> E1[compare函数]
-    
-    F --> F1[to_string转换]
-    F --> F2[stoX系列转换]
-```
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 ---
 
@@ -495,3 +468,7 @@ int val = stoi(s3); // 将string转为int
 * ❗ 搜索返回`npos`要用unsigned类型接收
 * ❗ 循环搜索必须手动递增pos避免死循环
 * ❗ 数值转换string必须以数字符号开头，否则会抛异常
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

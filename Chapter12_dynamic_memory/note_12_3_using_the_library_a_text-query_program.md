@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 12.3 | 本节涵盖：设计并实现一个能够从文件中查询单词出现位置及上下文的简单程序。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -324,3 +326,7 @@ ostream &print(ostream & os, const QueryResult &qr)
 * **生命周期管理**：`TextQuery`和`QueryResult`通过`shared_ptr`共享数据，确保`QueryResult`对象有效期内，其引用的数据一直存在。
 
 **记忆口诀**：查询程序三件套，`TextQuery`管存找，`QueryResult`装结果，`shared_ptr`保共享，`print`函数来报告。`vector`装行，`map`联词，`set`存号顺序好。`find`查找不添加，行号输出要加一。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

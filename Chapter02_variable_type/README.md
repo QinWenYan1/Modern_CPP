@@ -153,7 +153,7 @@ decltype(x) y = x;       // 获取表达式类型
 ## 🔗 相关链接
 
 ← [上一章：第 1 章 - 开始](../Chapter01_get_started/README.md)  
-→ [下一章：第 3 章 - 字符串、向量和数组](../Chapter03_String_Vector_Array/README.md)  
+→ [下一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md)  
 ↑ [返回根目录](../README.md)
 
 ---

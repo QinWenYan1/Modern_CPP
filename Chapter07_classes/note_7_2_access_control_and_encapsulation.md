@@ -3,6 +3,8 @@
 > 来源说明：C++ Primer 7.2 | 本节涵盖：类的访问控制机制、封装概念及友元函数
 > 知识点3、4结合[小林 coding：C++ 面试题](https://www.xiaolincoding.com/interview/cpp.html)中的 struct 相关问答补充，规则参考各知识点中的标准草案。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 
@@ -249,3 +251,7 @@ std::ostream &print(std::ostream&, const Sales_data&);
 - ❌ 破坏封装，谨慎使用
 
 **口诀**：*"公接口，私实现，class私来struct公；友元特权破封装，内外声明都要全"*
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

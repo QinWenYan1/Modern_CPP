@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 第5章 | 本章涵盖：C++中的各种语句，包括条件语句、循环语句、跳转语句和异常处理语句。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览
@@ -12,25 +14,6 @@
 *   **异常处理**：处理程序运行时的异常情况（try, catch, throw）
 
 ---
-## 🗺️ 本章知识体系
-
-```mermaid
-graph TD
-    A[语句] --> B[条件语句]
-    A --> C[循环语句]
-    A --> D[跳转语句]
-    A --> E[异常处理]
-    B --> B1[if语句]
-    B --> B2[switch语句]
-    C --> C1[while语句]
-    C --> C2[for语句]
-    C --> C3[do while语句]
-    D --> D1[break语句]
-    D --> D2[continue语句]
-    D --> D3[goto语句]
-    E --> E1[try-catch]
-    E --> E2[throw表达式]
-```
 
 ## 📚 核心术语表
 
@@ -284,3 +267,5 @@ catch (const exception& e) { /* 处理 */ }
 - ⚠️ 异常安全考虑不周导致资源泄漏
 
 ---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

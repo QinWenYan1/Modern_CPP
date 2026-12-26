@@ -2,44 +2,7 @@
 
 > 来源说明：C++ Primer 第5版 第9章第3节 | 本节涵盖：顺序容器的元素添加、访问、删除、forward_list特殊操作、resize及迭代器失效规则
 
----
-
-## 🗺️ 知识体系图
-
-```mermaid
-graph TD
-    A[9.3 顺序容器操作] --> B[9.3.1 添加元素]
-    A --> C[9.3.2 访问元素]
-    A --> D[9.3.3 删除元素]
-    A --> E[9.3.4 forward_list特殊操作]
-    A --> F[9.3.5 调整容器大小]
-    A --> G[9.3.6 迭代器失效规则]
-    
-    B --> B1[push_back/push_front]
-    B --> B2[insert系列操作]
-    B --> B3[emplace系列操作]
-    B --> B4[返回值与迭代器管理]
-    
-    C --> C1[front/back成员]
-    C --> C2[at/下标运算符]
-    C --> C3[返回引用特性]
-    
-    D --> D1[pop_back/pop_front]
-    D --> D2[erase操作]
-    D --> D3[clear操作]
-    
-    E --> E1[insert_after/emplace_after]
-    E --> E2[erase_after]
-    E --> E3[before_begin迭代器]
-    
-    F --> F1[resize基本行为]
-    F --> F2[元素初始化规则]
-    
-    G --> G1[添加元素的影响]
-    G --> G2[删除元素的影响]
-    G --> G3[不同容器差异]
-    G --> G4[最佳实践]
-```
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 ---
 
@@ -721,3 +684,7 @@ while (begin != v.end()) { // 每次获取新的end()
 - ⚠️ 缓存`vector`/`string`/`deque`的`end()`：必定导致错误
 - ⚠️ 删除元素后使用原迭代器：严重错误
 - ⚠️ `forward_list`操作不维护前驱迭代器：逻辑错误
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

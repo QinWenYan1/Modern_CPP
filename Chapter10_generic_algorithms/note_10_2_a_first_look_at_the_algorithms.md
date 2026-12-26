@@ -2,25 +2,9 @@
 
 > 来源说明：C++ Primer 10.2 | 本节涵盖：C++标准库算法的基本概念、分类和使用原则
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
-
-## 🗺️ 知识体系图
-
-```mermaid
-graph TD
-    A[10.2 算法初探] --> B[10.2.1 只读算法]
-    A --> C[10.2.2 写容器元素算法]
-    A --> D[10.2.3 重排容器元素算法]
-    B --> B1[accumulate 算法]
-    B --> B2[equal 算法]
-    C --> C1[fill/fill_n 算法]
-    C --> C2[back_inserter 插入迭代器]
-    C --> C3[copy 算法]
-    C --> C4[replace/replace_copy 算法]
-    D --> D1[sort 算法]
-    D --> D2[unique 算法]
-    D --> D3[容器操作erase]
-```
 
 ## 🧠 核心概念总览
 
@@ -528,3 +512,7 @@ auto end_unique = unique(words.begin(), words.end());
 * ⚠️ `unique`不删除元素，只是重排
 
 **口诀**：*算法迭代不管存，写前确认空间足，双序要比单序大，删元还得容器出。*
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

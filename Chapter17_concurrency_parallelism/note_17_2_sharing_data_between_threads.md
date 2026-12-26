@@ -2,6 +2,8 @@
 
 > 两个线程共用一张表时，查询、插入、删除各需要锁住哪几步？本节从一条双向链表讲起，用线程安全栈、交换两个对象和域名缓存说明锁的用法。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览
@@ -413,6 +415,10 @@ my_class& get_my_class_instance()
 | `shared_ptr` 的引用计数安全，能推出对象内容也安全吗？ | 引用计数保护共享所有权。对同一对象内容的并发读写，还要看对象自己的同步方式 |
 
 **记忆口诀**：同一数据同一锁，检查取值一起做。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

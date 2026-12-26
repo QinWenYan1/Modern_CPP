@@ -46,12 +46,12 @@ StrVec 类的实现（类似 vector）
 <details>
 <summary><b>📋 拷贝、赋值与销毁</b></summary>
 
-- [拷贝构造函数](./note_13_1_copy_assign_and_destroy.md)
-- [拷贝赋值运算符 =](./note_13_1_copy_assign_and_destroy.md)
-- [析构函数 ~Class()](./note_13_1_copy_assign_and_destroy.md)
-- [三五法则](./note_13_1_copy_assign_and_destroy.md)
-- [使用 =default](./note_13_1_copy_assign_and_destroy.md)
-- [使用 =delete 阻止拷贝](./note_13_1_copy_assign_and_destroy.md)
+- [拷贝构造函数](./note_13_1_copy_assign_destroy.md)
+- [拷贝赋值运算符 =](./note_13_1_copy_assign_destroy.md)
+- [析构函数 ~Class()](./note_13_1_copy_assign_destroy.md)
+- [三五法则](./note_13_1_copy_assign_destroy.md)
+- [使用 =default](./note_13_1_copy_assign_destroy.md)
+- [使用 =delete 阻止拷贝](./note_13_1_copy_assign_destroy.md)
 
 </details>
 

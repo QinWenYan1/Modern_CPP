@@ -2,6 +2,10 @@
 
 > 两个线程同时给一个计数器加一，怎样才能一次都不丢？本节从一个整数计数器讲起，说明原子操作保证了什么、没保证什么，再用自旋锁和“比较/交换”演示原子类型的常见用法。示例使用 C++11，全部采用默认内存序，内存序的选择留到 17.6。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
+---
+
 ## 🧠 核心概念总览
 
 1. [*知识点1: 普通变量的自增要分读、改、写三步，并发修改会构成数据竞争*](#id1)
@@ -550,6 +554,10 @@ void update_global_data()
 | 能用 `volatile` 做线程同步吗？ | 不能。它不保证原子性，也不限制重排；它用于特殊内存 |
 
 **记忆口诀**：读改写会被打断，原子操作不分半；无锁要查不要猜，CAS 失败带回值；循环 weak 单次 strong，volatile 只管硬件内存。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

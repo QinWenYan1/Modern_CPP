@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 10.5 | 本节涵盖：迭代器类别、算法参数模式及命名约定
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -299,3 +301,7 @@ remove_copy_if(vec.begin(), vec.end(), back_inserter(evens),
 > 随机访问最强大，排序算法必须用。
 > 命名后缀有意义，if条件(predicate)copy副本。
 > 编译器，不提醒，自己小心别错用。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

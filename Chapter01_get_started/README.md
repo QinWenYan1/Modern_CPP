@@ -60,7 +60,7 @@
 <summary><b>📝 注释规范</b></summary>
 
 - [单行注释 `//`](./note_1_3_comment.md#-单行注释-)
-- [成对注释 `/* */`](./note_1_3_comment.md#-成对注释--)
+- [成对注释 `/* */`](./note_1_3_comment.md#-成对注释---)
 - [注释不可嵌套](./note_1_3_comment.md#-注意注释成对无法嵌套)
 
 </details>
@@ -122,8 +122,8 @@ item.isbn();               // 调用成员函数
 
 ## 🔗 相关链接
 
-← [返回根目录](../README.md)  
-→ [下一章：Chapter 02 - 变量和基本类型](../Chapter02_variable_type/)
+→ [下一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md)  
+↑ [返回根目录](../README.md)
 
 ---
 

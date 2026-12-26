@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 6.7 | 本节涵盖：函数指针的定义、声明、使用和高级应用
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 
@@ -271,3 +273,7 @@ decltype(sumLength) *getFcn(const string &);
 * **简化工具**：typedef、decltype、尾置返回类型
 
 **口诀**：*指针星号要括号，函数传递自动转，返回指针显式标，类型别名简化繁*
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

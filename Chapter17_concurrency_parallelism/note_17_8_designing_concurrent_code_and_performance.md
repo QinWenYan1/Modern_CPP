@@ -2,6 +2,8 @@
 
 > 本节覆盖：线程间划分工作的三种套路、硬件并发数与超额认购、缓存乒乓与伪共享、数据紧凑与访问模式、内存对齐与内存填充、并行算法异常安全、Amdahl 定律、隐藏延迟与提高响应能力，以及并行 `for_each`/`find`/`partial_sum` 实战思路。全部基于 C++11/14 语义，不引入 C++17 执行策略。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览
@@ -620,6 +622,10 @@ flowchart LR
 | `partial_sum` 前后依赖怎么并行？ | 普通多核用**分块传递末尾值**（收到前块和先改自己末尾立刻往下传）；超大规模核用**倍增步长 + 栅栏（barrier）** |
 
 **记忆口诀**：分活三招块递归流，核数限流防超额；六四缓存行防乒乓，同线紧凑跨线隔；异常守卫先线后锁，Amdahl 串行锁上限；I/O 藏延迟界面独立，`find` 举停旗前缀传尾。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

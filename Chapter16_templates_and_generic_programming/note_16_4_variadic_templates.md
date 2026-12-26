@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 5th Edition Chapter 16.4 | 本节涵盖：可变参数模板的基本概念、sizeof...操作符、可变参数函数模板编写、参数包展开、以及参数包转发
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -873,3 +875,7 @@ void fun(Args&&... args) // expands Args as a list of rvalue references
 
 **记忆口诀**：
 > "三点展开要注意，递归终止别忘记；万能引用保类型，完美转发用forward；模式后跟省略号，元素分别来处理；sizeof...数个数，编译期间就搞定。"
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

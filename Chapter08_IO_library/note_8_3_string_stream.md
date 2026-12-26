@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 8.3 | 本节涵盖：字符串流的基本概念、类型和使用方法
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 
@@ -212,3 +214,7 @@ for (const auto &entry : people) { // 遍历people中的每个条目
 - ❗ 不能在stringstream上使用open/close
 - ❗ 不能在fstream上使用str()
 - ❗ stringstream构造函数是显式的
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

@@ -3,6 +3,8 @@
 > 本节承接 17.8 的并发设计思想，聚焦两个高级线程管理主题（基于 C++11/14，覆盖《现代 C++ 教程》第 7 章线程池习题）：
 > ① 用**线程池（thread pool）**复用线程、避免依赖死锁并用**工作窃取（work stealing）**榨干多核性能；② 用**协作式中断（cooperative interruption）**安全叫停运行中或阻塞沉睡的线程。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览
@@ -888,6 +890,10 @@ void interruptible_wait(std::condition_variable_any& cv, Lockable& lk) {
 | 怎么解决条件变量中断的错过通知缝隙？ | ① `std::condition_variable` 妥协用 **`wait_for(1ms)` 短超时循环**（`future` 等阻塞调用同法兜底）；② 换 **`std::condition_variable_any` + `custom_lock`**，持内部 `set_clear_mutex` 查中断，等进入 `wait` 后才释放，彻底焊死缝隙 |
 
 **记忆口诀**：成员声明守卫压轴，构造异常先置停旗；`packaged_task` 只移不拷，擦除包装或套共享；父等子活防饿死，边等边跑救场忙；本地无锁去乒乓，头热自取尾偷大块；强杀毁栈绝不可，握手抛异顶层接；叫醒沉睡广播全，`cv_any` 联锁焊死缝。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

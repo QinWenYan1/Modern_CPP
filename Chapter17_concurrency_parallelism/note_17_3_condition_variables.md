@@ -2,6 +2,10 @@
 
 > 一位生产者把任务放进队列，两位消费者从中取任务。本节用这个例子讲清楚，没活时怎么等，有活时叫醒谁，以及最后一项任务处理完后怎样退出。示例使用 C++11。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
+---
+
 ## 🧠 核心概念总览
 
 1. [*知识点1: 队列为空时，消费者可以睡眠等待任务到来*](#id1)
@@ -374,6 +378,10 @@ while (wait_and_pop(value)) {
 | 关闭之后还有任务怎么办？ | 本例先处理剩余任务，待已关闭且队列为空时退出 |
 
 **记忆口诀**：睡前看条件，睡时放开锁，醒来再检查，取完再干活。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

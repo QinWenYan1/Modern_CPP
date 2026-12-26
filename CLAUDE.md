@@ -80,4 +80,4 @@ For extension chapters, the user provides source content incrementally and revie
 
 ## Editing notes
 
-When editing existing notes, preserve the template structure. Notes reference each other via relative links and the root README via `../README.md`. Chapter READMEs link to adjacent chapters with `← 上一章` / `→ 下一章` footer links.
+When editing existing notes, preserve the template structure. Notes reference each other via relative links and the root README via `../README.md`. Chapter READMEs link to adjacent chapters with `← 上一章` / `→ 下一章` footer links. Section notes and chapter summaries include top (below the header/lead-in, above the TOC/body) and bottom return links: `[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)`.

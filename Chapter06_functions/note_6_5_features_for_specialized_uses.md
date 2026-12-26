@@ -2,6 +2,8 @@
 
 > 来源说明：C++ Primer 第6.5节 | 本节涵盖：默认参数、内联函数、constexpr函数和调试辅助工具
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 
@@ -378,3 +380,7 @@ if (word.size() < threshold) {
 * **预定义宏**：`__func__`, `__FILE__`, `__LINE__`, `__TIME__`, `__DATE__`
 
 **口诀**：默认参数从右始，内联优化小函数，constexpr编译求值，assert调试NDEBUG控
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

@@ -8,6 +8,8 @@
 
 > 来源说明：《C++ Primer》第15章第9节 | 本节涵盖：通过面向对象设计扩展文本查询系统，支持复合查询操作
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览（严格按原文顺序）
@@ -787,3 +789,7 @@ NotQuery::eval(const TextQuery& text) const
   * `Query`接受`shared_ptr`的构造函数`private`，`grant friendship`给运算符
 
 **记忆口诀**："字非并或四查询，基类抽象定接口；运算符重载建对象，递归虚调`eval`走；与交或并非取反，结果构造返文件。"
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

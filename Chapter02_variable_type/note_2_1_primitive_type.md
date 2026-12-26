@@ -2,6 +2,8 @@
 
 > 本章笔记基于《C++ Primer》第五版整理，详细介绍了 C++ 中的原始类型类型系统。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 本章核心概念
@@ -478,3 +480,7 @@ u8"hi!"     // utf-8 string literal (utf-8 encodes a Unicode character in 8 bits
 - **类和模板**: 用户定义类型的设计原则
 
 掌握原始类型是理解C++类型系统的第一步，为编写高质量、可维护的C++程序建立坚实基础。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

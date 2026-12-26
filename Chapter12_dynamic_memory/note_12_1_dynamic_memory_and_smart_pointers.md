@@ -4,6 +4,8 @@
 > 知识点19结合[小林 coding：什么是野指针和悬空指针？](https://www.xiaolincoding.com/interview/cpp.html#什么是野指针和悬空指针)补充，示例为整理编写。
 > 本节涵盖：原始指针的概念、大小与用途，野指针与悬空指针，动态内存的手动管理（new/delete），以及智能指针（shared_ptr、unique_ptr、weak_ptr）的原理和使用方法。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 🧠 核心概念总览
@@ -1248,3 +1250,7 @@ class StrBlob {
 `make_shared` 是首选，`get()`乱用很危险。
 `weak_ptr` 弱观察，`lock()`检查保平安。
 自定义删除扩用途，RAII思想记心间。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)

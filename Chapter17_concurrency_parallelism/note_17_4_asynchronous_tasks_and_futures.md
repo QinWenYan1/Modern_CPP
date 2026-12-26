@@ -2,6 +2,10 @@
 
 > 主线程把工作交出去，继续做别的事，需要答案时再来取。本节用 C++11 的 `<future>` 讲清三个问题：谁执行任务，谁交付值或异常，谁在等什么。
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
+---
+
 ## 🧠 核心概念总览
 
 1. [*知识点1: 用 future 接收一次任务的结果*](#id1)
@@ -453,6 +457,10 @@ worker.join();                 // 5. 最后负责回收线程
 | 离开作用域会等线程吗？ | 查看状态是否来自 `async`、任务是否实际异步执行，以及是否正在释放最后一个关联句柄 |
 
 **记忆口诀**：等就绪用 wait，取结果用 get。一次交付，多人读就先 share。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
 
 <!-- License for the accompanying book code excerpts by Anthony Williams.
 Boost Software License - Version 1.0 - August 17th, 2003

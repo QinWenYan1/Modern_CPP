@@ -17,7 +17,7 @@
 
 ### 10.3 定制操作 ⚙️
 向算法传递函数、Lambda 表达式、参数绑定  
-[→ 查看笔记](./note_10_3_customizing_operations.md)
+[→ 查看笔记](./note_10_3_customizing_Operations.md)
 
 ### 10.4 再探迭代器 🔄
 插入迭代器、流迭代器、反向迭代器、移动迭代器  
@@ -64,11 +64,11 @@ list 和 forward_list 专属算法
 <details>
 <summary><b>⚙️ 定制操作</b></summary>
 
-- [向算法传递函数](./note_10_3_customizing_operations.md)
-- [Lambda 表达式 [capture](params){body}](./note_10_3_customizing_operations.md)
-- [Lambda 捕获列表 [=]/[&]/[this]](./note_10_3_customizing_operations.md)
-- [参数绑定 bind](./note_10_3_customizing_operations.md)
-- [ref/cref 引用包装器](./note_10_3_customizing_operations.md)
+- [向算法传递函数](./note_10_3_customizing_Operations.md)
+- [Lambda 表达式 `[capture](params){body}`](./note_10_3_customizing_Operations.md)
+- [Lambda 捕获列表 [=]/[&]/[this]](./note_10_3_customizing_Operations.md)
+- [参数绑定 bind](./note_10_3_customizing_Operations.md)
+- [ref/cref 引用包装器](./note_10_3_customizing_Operations.md)
 
 </details>
 
@@ -94,9 +94,9 @@ list 和 forward_list 专属算法
 <details>
 <summary><b>📦 特定容器算法</b></summary>
 
-- [list::sort/merge/remove/reverse/unique](./note_10_6_algorithms_specific_to_containers.md)
-- [forward_list 算法](./note_10_6_algorithms_specific_to_containers.md)
-- [为什么 list 需要专属算法](./note_10_6_algorithms_specific_to_containers.md)
+- [list::sort/merge/remove/reverse/unique](./note_10_6_container_specific_algorithms.md)
+- [forward_list 算法](./note_10_6_container_specific_algorithms.md)
+- [为什么 list 需要专属算法](./note_10_6_container_specific_algorithms.md)
 
 </details>
 

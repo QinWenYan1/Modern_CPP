@@ -2,28 +2,9 @@
 
 > 来源说明：C++ Primer 9.6 | 本节涵盖：容器适配器的概念、三种适配器（stack、queue、priority_queue）的定义、使用和底层容器要求
 
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
+
 ---
-
-## 🗺️ 知识体系图
-
-```mermaid
-graph TD
-    A[容器适配器] --> B[栈stack]
-    A --> C[队列queue]
-    A --> D[优先队列priority_queue]
-    
-    B --> B1[默认deque实现]
-    B --> B2[可用list/vector]
-    B --> B3[FILO操作]
-    
-    C --> C1[默认deque实现]
-    C --> C2[可用list/deque]
-    C --> C3[FIFO操作]
-    
-    D --> D1[默认vector实现]
-    D --> D2[可用vector/deque]
-    D --> D3[优先级排序]
-```
 
 ## 🧠 核心概念总览
 
@@ -254,3 +235,7 @@ priority_queue<Node, vector<Node>, decltype(cmp)> pq(cmp);
 优先队列看优先级，底层容器有限制。
 pop操作不返回，访问元素要分开，
 适配器是包装器，原始操作不能直接来。
+
+---
+
+[← 返回本章导航](./README.md) · [↑ 返回根目录](../README.md)
