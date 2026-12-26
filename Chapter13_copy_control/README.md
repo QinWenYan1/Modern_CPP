@@ -3,6 +3,8 @@
 > 《C++ Primer》第 13 章学习笔记导航  
 > 本章涵盖：拷贝构造函数、拷贝赋值运算符、移动语义与三/五法则
 
+[← 上一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -216,11 +218,7 @@ Widget().process();      // 调用 && 版本
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md)  
-→ [下一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md)
 
 ---
 

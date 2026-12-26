@@ -3,6 +3,8 @@
 > 《C++ Primer》第 6 章学习笔记导航  
 > 本章涵盖：函数定义、参数传递、返回类型、重载与函数指针
 
+[← 上一章：第 5 章 - 语句](../Chapter05_statement/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 7 章 - 类](../Chapter07_classes/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -194,11 +196,7 @@ bool b = pf("hello", "world");
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 5 章 - 语句](../Chapter05_statement/README.md)  
-→ [下一章：第 7 章 - 类](../Chapter07_classes/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 5 章 - 语句](../Chapter05_statement/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 7 章 - 类](../Chapter07_classes/README.md)
 
 ---
 

@@ -3,6 +3,8 @@
 > 《C++ Primer》第 14 章学习笔记导航  
 > 本章涵盖：运算符重载、类型转换、函数对象与 Lambda
 
+[← 上一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -257,11 +259,7 @@ int i = static_cast<int>(si);  // 显式转换
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md)  
-→ [下一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md)
 
 ---
 

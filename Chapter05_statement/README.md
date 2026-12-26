@@ -3,6 +3,8 @@
 > 《C++ Primer》第 5 章学习笔记导航  
 > 本章涵盖：C++ 语句结构、控制流、异常处理
 
+[← 上一章：第 4 章 - 表达式](../Chapter04_expression/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 6 章 - 函数](../Chapter06_functions/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -175,11 +177,7 @@ try {
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 4 章 - 表达式](../Chapter04_expression/README.md)  
-→ [下一章：第 6 章 - 函数](../Chapter06_functions/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 4 章 - 表达式](../Chapter04_expression/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 6 章 - 函数](../Chapter06_functions/README.md)
 
 ---
 

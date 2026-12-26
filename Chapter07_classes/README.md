@@ -3,6 +3,8 @@
 > 《C++ Primer》第 7 章学习笔记导航  
 > 本章涵盖：类的定义、访问控制、构造函数、友元与成员函数
 
+[← 上一章：第 6 章 - 函数](../Chapter06_functions/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -198,11 +200,7 @@ Sales_data item1("978-0-201-70353-5");  // OK
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 6 章 - 函数](../Chapter06_functions/README.md)  
-→ [下一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 6 章 - 函数](../Chapter06_functions/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md)
 
 ---
 

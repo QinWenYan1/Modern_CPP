@@ -3,6 +3,8 @@
 > 《C++ Primer》第 11 章学习笔记导航  
 > 本章涵盖：map、set、unordered_map、unordered_set 与关联容器操作
 
+[← 上一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -186,11 +188,7 @@ auto end = mm.upper_bound("key");  // 第一个 > key
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md)  
-→ [下一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 12 章 - 动态内存](../Chapter12_dynamic_memory/README.md)
 
 ---
 

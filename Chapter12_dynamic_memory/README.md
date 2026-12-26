@@ -4,6 +4,8 @@
 >
 > 本章涵盖：原始指针的概念与用途、智能指针、new/delete、动态数组与内存管理
 
+[← 上一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -200,11 +202,7 @@ alloc.deallocate(p, 100);
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md)  
-→ [下一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 13 章 - 拷贝控制](../Chapter13_copy_control/README.md)
 
 ---
 

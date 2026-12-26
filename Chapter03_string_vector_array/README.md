@@ -3,6 +3,8 @@
 > 《C++ Primer》第 3 章学习笔记导航
 > 本章涵盖：标准库容器 string 与 vector 的使用，以及内置数组与迭代器
 
+[← 上一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 4 章 - 表达式](../Chapter04_expression/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -170,11 +172,7 @@ int *last = std::end(arr);
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md)  
-→ [下一章：第 4 章 - 表达式](../Chapter04_expression/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 4 章 - 表达式](../Chapter04_expression/README.md)
 
 ---
 

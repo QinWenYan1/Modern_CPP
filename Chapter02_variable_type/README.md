@@ -3,6 +3,8 @@
 > 《C++ Primer》第 2 章学习笔记导航  
 > 本章涵盖：C++ 原始类型系统、变量定义、复合类型与类型处理
 
+[← 上一章：第 1 章 - 开始](../Chapter01_get_started/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -150,11 +152,7 @@ decltype(x) y = x;       // 获取表达式类型
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 1 章 - 开始](../Chapter01_get_started/README.md)  
-→ [下一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 1 章 - 开始](../Chapter01_get_started/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md)
 
 ---
 

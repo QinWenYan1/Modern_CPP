@@ -3,6 +3,8 @@
 > 《C++ Primer》第 10 章学习笔记导航  
 > 本章涵盖：标准库算法、迭代器、Lambda 表达式与函数对象
 
+[← 上一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -193,11 +195,7 @@ count_if(words.begin(), words.end(), check_size);
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md)  
-→ [下一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 11 章 - 关联容器](../Chapter11_associative_containers/README.md)
 
 ---
 

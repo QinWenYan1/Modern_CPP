@@ -3,6 +3,8 @@
 > 《C++ Primer》第 15 章学习笔记导航  
 > 本章涵盖：面向对象的概念与三大特性、虚函数、抽象基类与访问控制
 
+[← 上一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -298,11 +300,7 @@ cout << basket.back()->net_price(15) << endl;  // 调用 Bulk_quote::net_price
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md)  
-→ [下一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 14 章 - 重载运算与类型转换](../Chapter14_overloaded_operations_and_conversions/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md)
 
 ---
 

@@ -3,6 +3,8 @@
 > 《C++ Primer》第 4 章学习笔记导航  
 > 本章涵盖：C++ 运算符详解、类型转换与运算符优先级
 
+[← 上一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 5 章 - 语句](../Chapter05_statement/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -248,11 +250,7 @@ int bad = (int)3.14;  // 不推荐，不明确
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md)  
-→ [下一章：第 5 章 - 语句](../Chapter05_statement/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 3 章 - 字符串、向量和数组](../Chapter03_string_vector_array/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 5 章 - 语句](../Chapter05_statement/README.md)
 
 ---
 

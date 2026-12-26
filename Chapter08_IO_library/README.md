@@ -3,6 +3,8 @@
 > 《C++ Primer》第 8 章学习笔记导航  
 > 本章涵盖：标准 IO 类、文件操作、字符串流与格式化输出
 
+[← 上一章：第 7 章 - 类](../Chapter07_classes/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -152,11 +154,7 @@ record >> name >> age >> score;
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 7 章 - 类](../Chapter07_classes/README.md)  
-→ [下一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 7 章 - 类](../Chapter07_classes/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 9 章 - 顺序容器](../Chapter09_sequential_containers/README.md)
 
 ---
 

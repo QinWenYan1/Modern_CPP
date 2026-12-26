@@ -3,6 +3,8 @@
 > 《C++ Primer》第 1 章学习笔记导航  
 > 本章涵盖：编写、编译、运行简单 C++ 程序的基础知识
 
+[↑ 返回根目录](../README.md) · [→ 下一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -120,10 +122,7 @@ item.isbn();               // 调用成员函数
 
 ---
 
-## 🔗 相关链接
-
-→ [下一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md)  
-↑ [返回根目录](../README.md)
+[↑ 返回根目录](../README.md) · [→ 下一章：第 2 章 - 变量和基本类型](../Chapter02_variable_type/README.md)
 
 ---
 

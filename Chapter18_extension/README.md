@@ -3,6 +3,8 @@
 > C++ 工程实践必备工具  
 > 本章涵盖：C++ 编译的四个阶段、静态库与动态库的创建与链接、CMake 构建系统生成器
 
+[← 上一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md) · [↑ 返回根目录](../README.md)
+
 ---
 
 ## 📑 章节导航
@@ -86,10 +88,7 @@ cmake .. -DMY_OPTION=ON                 # 覆盖缓存变量
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md) · [↑ 返回根目录](../README.md)
 
 ---
 

@@ -3,6 +3,8 @@
 > **章节定位**：C++ 拓展部分第一篇——基于 Williams《C++ 并发编程实战》第 1 版与 Meyers《Effective Modern C++》相关条款重组的 C++11/14 并发与并行 9 篇完整体系（共 85 个知识点），上接第 16 章模板与泛型编程，下启第 18 章开发工具链。  
 > 本章涵盖：线程管理、互斥同步、条件变量、异步任务与期物、原子类型、内存模型与内存序、并发数据结构、并发性能与内存对齐、线程池与协作式中断
 
+[← 上一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 18 章 - C++ 开发工具](../Chapter18_extension/README.md)
+
 ---
 
 ## 📋 章节导航与重难点
@@ -160,11 +162,7 @@
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md)  
-→ [下一章：第 18 章 - C++ 开发工具](../Chapter18_extension/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 16 章 - 模板与泛型编程](../Chapter16_templates_and_generic_programming/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 18 章 - C++ 开发工具](../Chapter18_extension/README.md)
 
 ---
 

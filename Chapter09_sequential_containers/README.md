@@ -3,6 +3,8 @@
 > 《C++ Primer》第 9 章学习笔记导航  
 > 本章涵盖：vector、deque、list、forward_list、array、string 的使用与选择
 
+[← 上一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md)
+
 ---
 
 ## 📑 章节导航
@@ -195,11 +197,7 @@ int max = pq.top();    // 3 (最大元素)
 
 ---
 
-## 🔗 相关链接
-
-← [上一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md)  
-→ [下一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md)  
-↑ [返回根目录](../README.md)
+[← 上一章：第 8 章 - IO 库](../Chapter08_IO_library/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 10 章 - 泛型算法](../Chapter10_generic_algorithms/README.md)
 
 ---
 

@@ -2,6 +2,10 @@
 
 本章涵盖：函数模板、类模板、模板实参推断、重载与模板、可变参数模板、模板特化
 
+[← 上一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md)
+
+---
+
 ## 📑 小节笔记目录
 
 ### 16.1 定义模板
@@ -219,13 +223,7 @@ vec.emplace_back("hello");     // 调用 string(const char*)
 
 ---
 
-## 🧭 章节导航
-
-← [上一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md)
-
-→ [下一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md)
-
-↑ [返回根目录](../README.md)
+[← 上一章：第 15 章 - 面向对象程序设计](../Chapter15_object_oriented_programming/README.md) · [↑ 返回根目录](../README.md) · [→ 下一章：第 17 章 - 并发与并行](../Chapter17_concurrency_parallelism/README.md)
 
 ---
 
